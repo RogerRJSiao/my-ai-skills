@@ -13,6 +13,8 @@ Outlook 沒開時會在背景啟動；若跳出「程式存取」安全性提示
     python scripts/read_mail.py --subject "週報" --folder all        # 整個信箱（含封存子資料夾），預設跳過草稿、已刪除等
     python scripts/read_mail.py --subject "週報" --folder all --include-all   # 連草稿、已刪除的項目等也搜
     python scripts/read_mail.py --subject "週報" --exclude 自動回覆 --exclude RE:   # 排除主旨含這些字的信
+    python scripts/read_mail.py --subject "程式錯誤通知" --subject "程式錯誤訊息" --folder all --days 7 --limit 200 --body --save
+        # → output/e01_error_platform/all/mail_outlook_e01_error_platform_7d_200l_yyyymmdd_hhMMss.md（兩個主旨合併一份）
     python scripts/read_mail.py --subject "週報" --out "weekly_{date}_{time}.md"   # 存到 output/weekly_yyyymmdd_hhMMss.md
 
 --out 的相對路徑一律放在 skill 資料夾的 output/（read_mail.py 的 ..\..\output），
@@ -44,6 +46,8 @@ SKIP_DEFAULT_FOLDERS = {
     25: "RssFeeds",        # RSS 摘要
 }
 OUTPUT_DIR = Path(__file__).resolve().parents[1] / "output"  # read_mail.py\..\..\output
+CATEGORIES_FILE = Path(__file__).resolve().parents[1] / "categories.json"
+SOURCE = "outlook"  # 來源信箱，寫進 --save 的檔名（之後若有 Gmail 版就是 gmail）
 
 
 def _dasl_escape(s: str) -> str:
@@ -164,7 +168,7 @@ def _record(item, path, with_body, body_chars):
     return rec
 
 
-def search(subject: str, folder: str = "inbox", days: int = 30, limit: int = 20,
+def search(subject: str | list[str], folder: str = "inbox", days: int = 30, limit: int = 20,
            exact: bool = False, with_body: bool = False, body_chars: int = 4000,
            exclude: list[str] | None = None, include_all: bool = False,
            info: dict | None = None) -> list[dict]:
@@ -189,13 +193,16 @@ def search(subject: str, folder: str = "inbox", days: int = 30, limit: int = 20,
         box = ns.GetDefaultFolder(FOLDERS[folder])
         targets = [(box, box.Name)]
 
+    subjects = [subject] if isinstance(subject, str) else list(subject)  # 多個主旨＝任一符合（OR）
     col = "\"urn:schemas:httpmail:subject\""
     if exact:
-        query = f"@SQL={col} = '{_dasl_escape(subject)}'"
+        conds = [f"{col} = '{_dasl_escape(x)}'" for x in subjects]
     else:
         # 主旨裡的空白可能是不換行空白（\xa0）：Outlook 端只用各段文字篩選，再在這裡以正規化空白比對
-        parts = _norm(subject).split(" ") or [subject]
-        query = "@SQL=" + " AND ".join(f"{col} LIKE '%{_dasl_escape(w)}%'" for w in parts)
+        conds = ["(" + " AND ".join(f"{col} LIKE '%{_dasl_escape(w)}%'" for w in (_norm(x).split(" ") or [x])) + ")"
+                 for x in subjects]
+    query = "@SQL=" + " OR ".join(conds)
+    keys = [_norm(x) for x in subjects]
     since = dt.datetime.now() - dt.timedelta(days=days)
     excl = [x for x in (exclude or []) if x.strip()]
 
@@ -209,7 +216,7 @@ def search(subject: str, folder: str = "inbox", days: int = 30, limit: int = 20,
         while item is not None:
             when = _when(item)
             subj = _norm(_get(item, "Subject"))
-            ok_text = (exact or _norm(subject) in subj) and not any(_norm(x) in subj for x in excl)
+            ok_text = (exact or any(k in subj for k in keys)) and not any(_norm(x) in subj for x in excl)
             if ok_text and (when is None or when >= since):
                 out.append(_record(item, path, with_body, body_chars))
             item = found.GetNext()
@@ -249,9 +256,9 @@ def render_text(mails: list[dict], header: str, with_body: bool) -> str:
 def render_md(mails: list[dict], a, read_at: dt.datetime, command: str = "", scope: str = "") -> str:
     match = "完全相同" if a.exact else "包含"
     lines = [
-        f"# 郵件讀取結果：{a.subject}",
+        f"# 郵件讀取結果：{'、'.join(a.subject)}",
         "",
-        f"- 條件：主旨{match}「{a.subject}」" + (f"；排除主旨含「{'、'.join(a.exclude)}」" if a.exclude else ""),
+        f"- 條件：主旨{match}{subjects_text(a.subject)}" + (f"；排除主旨含「{'、'.join(a.exclude)}」" if a.exclude else ""),
         f"- 範圍：{scope or a.folder}、近 {a.days} 天、最多 {a.limit} 封",
         f"- 讀取時間：{read_at:%Y-%m-%d %H:%M:%S}",
         f"- 來源：本機 Outlook",
@@ -280,6 +287,38 @@ def render_md(mails: list[dict], a, read_at: dt.datetime, command: str = "", sco
     return "\n".join(lines) + "\n"
 
 
+def subjects_text(subjects: list[str]) -> str:
+    """「A」 or 「A」或「B」."""
+    return "或".join(f"「{x}」" for x in subjects)
+
+
+def category_of(subjects: list[str]) -> str:
+    """Category for one or more --subject values; all of them must belong to the same category."""
+    cats = {subject_category(x) for x in subjects}
+    if len(cats) > 1:
+        raise ValueError(f"--subject 分屬不同類別（{'、'.join(sorted(cats))}），--save 無法決定存到哪個資料夾；請分開執行")
+    return cats.pop()
+
+
+def subject_category(subject: str) -> str:
+    """Category folder for a --subject value, from categories.json (whitespace-normalized equality)."""
+    data = json.loads(CATEGORIES_FILE.read_text(encoding="utf-8"))
+    key = _norm(subject)
+    for cat, subjects in data.get("categories", {}).items():
+        if any(_norm(x) == key for x in subjects):
+            return cat
+    return data.get("default", "z99_others")
+
+
+def save_path(subject: str | list[str], folder: str, days: int, limit: int, read_at: dt.datetime) -> Path:
+    """output/<類別>/<folder>/mail_<來源>_<類別>_<days>d_<limit>l_yyyymmdd_hhMMss.md;
+    also creates the five folder dirs (inbox/sent/drafts/deleted/all) under the category."""
+    cat = category_of([subject] if isinstance(subject, str) else subject)
+    for f in [*FOLDERS, "all"]:
+        (OUTPUT_DIR / cat / f).mkdir(parents=True, exist_ok=True)
+    return OUTPUT_DIR / cat / folder / f"mail_{SOURCE}_{cat}_{days}d_{limit}l_{read_at:%Y%m%d_%H%M%S}.md"
+
+
 def resolve_out(raw: str, read_at: dt.datetime) -> Path:
     p = Path(raw.replace("{date}", f"{read_at:%Y%m%d}").replace("{time}", f"{read_at:%H%M%S}"))
     return p if p.is_absolute() else OUTPUT_DIR / p
@@ -287,7 +326,8 @@ def resolve_out(raw: str, read_at: dt.datetime) -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="read_mail", description="讀取本機 Outlook 中主旨符合的郵件（唯讀）")
-    ap.add_argument("--subject", required=True, help="主旨關鍵字（預設為『包含』）")
+    ap.add_argument("--subject", required=True, action="append",
+                    help="主旨關鍵字（預設為『包含』）；可重複，任一符合即算（例如同一類別的兩種主旨）")
     ap.add_argument("--exact", action="store_true", help="主旨必須完全相同")
     ap.add_argument("--folder", choices=[*FOLDERS, "all"], default="inbox", help="all = 整個信箱所有資料夾")
     ap.add_argument("--include-all", action="store_true",
@@ -298,10 +338,21 @@ def main(argv: list[str] | None = None) -> int:
                     help="主旨含此文字的信排除（可重複，例如 --exclude 自動回覆）")
     ap.add_argument("--body", action="store_true", help="一併輸出內文（純文字）")
     ap.add_argument("--json", action="store_true", help="終端機輸出 JSON")
+    ap.add_argument("--save", action="store_true",
+                    help="存成 Markdown，路徑自動決定：output/<主旨類別>/<folder>/mail_outlook_<類別>_<days>d_<limit>l_yyyymmdd_hhMMss.md"
+                         "（類別見 categories.json）")
     ap.add_argument("--out", help="寫到檔案；相對路徑放在 output/，{date} = 讀取日期 yyyymmdd、{time} = 讀取時間 hhMMss；不覆寫")
     a = ap.parse_args(argv)
     raw_args = sys.argv[1:] if argv is None else list(argv)
     command = subprocess.list2cmdline(["python", sys.argv[0].replace("\\", "/"), *raw_args])
+
+    if a.save and a.out:
+        ap.error("--save 與 --out 只能擇一")
+    if a.save:
+        try:
+            category_of(a.subject)  # 先確認存得了，避免白跑一次搜尋
+        except ValueError as e:
+            ap.error(str(e))
 
     read_at = dt.datetime.now()  # 固定讀取時間，讓 {date} 與輸出內容一致
     info: dict = {}
@@ -309,14 +360,15 @@ def main(argv: list[str] | None = None) -> int:
                    include_all=a.include_all, info=info)
     scope = scope_note(a.folder, a.include_all, info)
     excl_note = f"、排除主旨含「{'、'.join(a.exclude)}」" if a.exclude else ""
-    header = f"找到 {len(mails)} 封（{scope}、近 {a.days} 天、主旨{'=' if a.exact else '包含'}「{a.subject}」{excl_note}）"
+    header = f"找到 {len(mails)} 封（{scope}、近 {a.days} 天、主旨{'=' if a.exact else '包含'}{subjects_text(a.subject)}{excl_note}）"
 
-    # 沒有指定 --out 時直接印到終端機
-    if not a.out:
+
+    # 沒有指定 --out / --save 時直接印到終端機
+    if not a.out and not a.save:
         print(json.dumps(mails, ensure_ascii=False, indent=2) if a.json else render_text(mails, header, a.body))
         return 0
 
-    out = resolve_out(a.out, read_at)
+    out = save_path(a.subject, a.folder, a.days, a.limit, read_at) if a.save else resolve_out(a.out, read_at)
     if out.exists():
         sys.exit(f"{out} 已存在，不覆寫")  # 唯讀工具，避免覆蓋既有紀錄
     # 依副檔名決定輸出格式

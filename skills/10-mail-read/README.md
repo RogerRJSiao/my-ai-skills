@@ -35,7 +35,7 @@ python scripts/read_mail.py --subject "【數位開箱日 Office Hour】活動�
 
 | 參數 | 說明 | 預設 |
 |---|---|---|
-| `--subject` | 主旨關鍵字（必填） | — |
+| `--subject` | 主旨關鍵字（必填）；可重複給多個，任一符合即算，結果合併成一份 | — |
 | `--exact` | 主旨完全相同 | 包含 |
 | `--folder` | `inbox` / `sent` / `drafts` / `deleted` / `all`（整個信箱，預設跳過下表的資料夾） | `inbox` |
 | `--include-all` | 搭配 `--folder all`：連下表跳過的資料夾也搜（例如找誤刪的信） | 否 |
@@ -44,6 +44,7 @@ python scripts/read_mail.py --subject "【數位開箱日 Office Hour】活動�
 | `--exclude` | 排除主旨含此文字的信（可重複） | 不排除 |
 | `--body` | 附純文字內文 | 否 |
 | `--json` | JSON 輸出 | 否 |
+| `--save` | 存成 Markdown，路徑依主旨類別與 `--folder` 自動決定（見下節）；不能與 `--out` 同時用 | 否 |
 | `--out` | 寫到檔案：相對路徑放在 `output/`（不進版控），`{date}`＝讀取日期 yyyymmdd、`{time}`＝讀取時間 hhMMss，`.md`／`.json`／其他決定格式，不覆寫 | 印在終端機 |
 
 ## `--folder` 對應的系統資料夾代號
@@ -56,6 +57,40 @@ python scripts/read_mail.py --subject "【數位開箱日 Office Hour】活動�
 | `sent` | 5 | 寄件備份 |
 | `drafts` | 16 | 草稿 |
 | `deleted` | 3 | 已刪除的項目 |
+
+## `--save`：依主旨類別與資料夾分目錄
+
+```powershell
+python scripts/read_mail.py --subject "【數位開箱日 Office Hour】活動說明及報名連結" --folder all --days 3650 --limit 1000 --body --exclude "自動回覆" --save
+```
+
+→ `output/d01_dx_workshop/all/mail_outlook_d01_dx_workshop_3650d_1000l_20261211_132015.md`
+
+同一類別有多個主旨時，重複 `--subject` 一次收集成一份：
+
+```powershell
+python scripts/read_mail.py --subject "程式錯誤通知" --subject "程式錯誤訊息" --folder all --days 7 --limit 200 --body --exclude "自動回覆" --save
+```
+
+→ `output/e01_error_platform/all/mail_outlook_e01_error_platform_7d_200l_20261211_133044.md`（兩種主旨依寄出時間排在一起）
+
+- **路徑**：`output/<主旨類別>/<folder>/`，`<folder>` 是 `inbox`／`sent`／`drafts`／`deleted`／`all`。
+  第一次存某個類別時，會在底下建好這五個資料夾。
+- **檔名**：`mail_<來源信箱>_<主旨類別>_<days>d_<limit>l_yyyymmdd_hhMMss.md`
+  - 來源信箱：`outlook`（本機 Outlook）；之後若有 Gmail 版就是 `gmail`。
+  - `<days>`、`<limit>` 是這次的 `--days`、`--limit`；時間是讀取時間（到秒）。
+- **主旨類別**寫在 `categories.json`，`--subject` 與清單任一項相同（空白正規化後比對）就歸到該類別：
+
+  | 類別資料夾 | `--subject` |
+  |---|---|
+  | `d01_dx_workshop` | 【數位開箱日 Office Hour】活動說明及報名連結 |
+  | `e01_error_platform` | 程式錯誤通知、程式錯誤訊息 |
+  | `z99_others` | 其他都不符合時 |
+
+- 要新增類別或主旨，改 `categories.json` 就好，不用改程式。
+- 多個 `--subject` 必須屬於同一類別；分屬不同類別時 `--save` 會直接報錯（不會先搜尋），請分開執行。
+- 錯誤通知信會被規則移到「封存/◆◆◆ERP電郵--備存」，收件匣找不到，所以 e01 要用 `--folder all`。
+- `--out` 仍可用來自訂檔名（放在 `output/` 底下），但不會自動分目錄。
 
 ## `--folder all` 預設跳過的資料夾
 

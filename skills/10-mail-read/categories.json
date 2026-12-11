@@ -1,0 +1,8 @@
+{
+  "_說明": "--save 時依 --subject 決定類別：與 subjects 任一項相同（空白正規化後比對）就用該類別；都不符合時用 default。產出放在 output/<類別>/<folder>/。",
+  "default": "z99_others",
+  "categories": {
+    "d01_dx_workshop": ["【數位開箱日 Office Hour】活動說明及報名連結"],
+    "e01_error_platform": ["程式錯誤通知", "程式錯誤訊息"]
+  }
+}
