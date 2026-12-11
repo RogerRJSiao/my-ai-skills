@@ -31,7 +31,7 @@ python scripts/read_mail.py --subject "<主旨關鍵字>" [--exact] [--folder in
 | `--subject` / `--exact` | 「包含」比對會把各種空白（含不換行空白 `\xa0`）視為相同；`--exact` 則逐字比對。`--subject` 可重複，任一符合即算、結果合併成一份（例如 e01 的「程式錯誤通知」「程式錯誤訊息」）；搭配 `--save` 時所有主旨必須屬於同一類別 |
 | `--exclude` | 排除主旨含該文字的信，可重複（例如 `--exclude 自動回覆 --exclude RE:`）；同樣容忍各種空白 |
 | `--body` / `--json` | `--body` 附純文字內文（每封最多 4000 字），會先整理 Outlook 轉出的多餘空行：只有空白的行視為空行、連續空行合併成一行；`--json` 終端機輸出 JSON |
-| `--save` | 存成 Markdown，自動放到 `output/<主旨類別>/<folder>/mail_outlook_<類別>_<days>d_<limit>l_yyyymmdd_hhMMss.md`；類別依 `categories.json` 用 `--subject` 對照（`d01_dx_workshop`、`e01_error_platform`，其他歸 `z99_others`），第一次存某類別時建好 inbox／sent／drafts／deleted／all 五個資料夾。不能與 `--out` 同時用。使用者要存檔又沒指定檔名時優先用 `--save` |
+| `--save` | 存成 Markdown，自動放到 `output/<主旨類別>/<folder>/mail_outlook_<類別>_<查詢最大日數>d_<查詢最大信件數>l_<執行日期>_<執行時間>.md`；類別依 `categories.json` 用 `--subject` 對照（`d01_dx_workshop`、`e01_error_platform`，其他歸 `z99_others`），第一次存某類別時建好 inbox／sent／drafts／deleted／all 五個資料夾。不能與 `--out` 同時用。使用者要存檔又沒指定檔名時優先用 `--save` |
 | `--out` | 寫檔：相對路徑一律放在 skill 的 `output/`（不進版控），`{date}` 換成讀取日期 yyyymmdd、`{time}` 換成讀取時間 hhMMss（24 小時制），副檔名決定格式（`.md` Markdown、`.json` JSON、其他純文字），已存在不覆寫。例：`--out "dx_mails_{date}_{time}.md"` → `output/dx_mails_20261210_154750.md`。`.md` 檔頭依序記錄：條件、範圍、讀取時間（到秒）、來源、封數、執行指令（完整命令列，可直接重跑） |
 
 Outlook 沒開時會在背景啟動；跳出程式存取提示時，請使用者自己在 Outlook 允許，不要代按。

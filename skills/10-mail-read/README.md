@@ -77,7 +77,7 @@ python scripts/read_mail.py --subject "程式錯誤通知" --subject "程式錯�
 
 - **路徑**：`output/<主旨類別>/<folder>/`，`<folder>` 是 `inbox`／`sent`／`drafts`／`deleted`／`all`。
   第一次存某個類別時，會在底下建好這五個資料夾。
-- **檔名**：`mail_<來源信箱>_<主旨類別>_<days>d_<limit>l_yyyymmdd_hhMMss.md`
+- **檔名**：`mail_<來源信箱>_<主旨類別>_<查詢最大日數>d_<查詢最大信件數>l_<執行日期>_<執行時間>.md`
   - 來源信箱：`outlook`（本機 Outlook）；之後若有 Gmail 版就是 `gmail`。
   - `<days>`、`<limit>` 是這次的 `--days`、`--limit`；時間是讀取時間（到秒）。
 - **主旨類別**寫在 `categories.json`，`--subject` 與清單任一項相同（空白正規化後比對）就歸到該類別：
@@ -171,5 +171,9 @@ flowchart TD
 │   ├─ run_jobs.py          ← 依設定檔依序執行
 │   ├─ run_daily.py         ← 等同 run_jobs.py jobs/daily.json
 │   └─ run_weekly.py        ← 等同 run_jobs.py jobs/weekly.json
-└─ output/                  ← 產出與 log（不進版控、不打包）
+└─ output/                  ← 產出與 log（不進版控，.gitignore 只留 .gitkeep）
+    ├─ <主旨類別>/           ← 例如 d01_dx_workshop、e01_error_platform、z99_others（見 categories.json）
+    │   └─ <folder>/         ← inbox／sent／drafts／deleted／all 五個都會建；只有這次 --folder 對應的那個會有檔案
+    │       └─ mail_<來源>_<類別>_<查詢最大日數>d_<查詢最大信件數>l_<執行日期>_<執行時間>.md   ← --save 存成的檔案
+    └─ _logs/                ← run_jobs.py 的執行紀錄：<daily|weekly>_yyyymmdd_hhMMss.log
 ```
