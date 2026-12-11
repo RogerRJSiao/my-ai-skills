@@ -45,6 +45,7 @@ python scripts/read_mail.py --subject "【數位開箱日 Office Hour】活動�
 | `--body` | 附純文字內文 | 否 |
 | `--json` | JSON 輸出 | 否 |
 | `--save` | 存成 Markdown，路徑依主旨類別與 `--folder` 自動決定（見下節）；不能與 `--out` 同時用 | 否 |
+| `--period` | 搭配 `--save`，檔名標上 `daily` 或 `weekly`（例如 `e01_daily_error_platform`）；`run_daily.py`／`run_weekly.py` 會自動加 | 不加 |
 | `--out` | 寫到檔案：相對路徑放在 `output/`（不進版控），`{date}`＝讀取日期 yyyymmdd、`{time}`＝讀取時間 hhMMss，`.md`／`.json`／其他決定格式，不覆寫 | 印在終端機 |
 
 ## `--folder` 對應的系統資料夾代號
@@ -114,3 +115,61 @@ python scripts/read_mail.py --subject "程式錯誤通知" --subject "程式錯�
 - `.md` 檔頭的「範圍」會寫出這次實際排除的資料夾，例如
   `all（已排除：已刪除的項目、寄件匣、垃圾郵件、草稿、同步問題、RSS 摘要；非郵件資料夾 15 個（連絡人、PeopleCentricConversation Buddies、Organizational Contacts、GAL Contacts、Companies等））`
   （非郵件資料夾只列前 5 個名稱，隱藏的 GUID 名稱資料夾不列）。
+
+## 定期執行（每天／每週）
+
+```powershell
+python scripts/run_daily.py     # jobs/daily.json，預定每天 09:00
+python scripts/run_weekly.py    # jobs/weekly.json，預定每週一 09:30
+```
+
+```mermaid
+flowchart TD
+    S(["排程或手動執行<br/>每天 09:00／每週一 09:30"]) --> E["run_daily.py／run_weekly.py"]
+    E -->|"指定設定檔"| C[("jobs/daily.json／weekly.json<br/>frequency + jobs 清單")]
+    C --> R["run_jobs.py<br/>檢查格式、開 log"]
+    R --> L{"還有下一項 job？"}
+    L -->|"否"| DONE(["結束<br/>exit code = 失敗數"])
+    L -->|"是"| EN{"enabled？"}
+    EN -->|"false"| SKIP["log 記「略過」"] --> L
+    EN -->|"true"| P["有 --save 就補上<br/>--period daily／weekly"]
+    P --> M["read_mail.py（子程序，逾時 600 秒）"]
+
+    subgraph RM ["read_mail.py"]
+        direction TB
+        M1["檢查參數<br/>--save／--out 擇一、--period 需 --save、主旨同一類別"] --> M2["連本機 Outlook（COM）"]
+        M2 --> M3["走訪資料夾<br/>all 跳過草稿、已刪除、垃圾郵件等"]
+        M3 --> M4["比對主旨：Outlook LIKE 粗篩<br/>→ Python 空白正規化確認、--exclude"]
+        M4 --> M5["近 --days 天、依寄出時間新到舊、取 --limit 封"]
+        M5 --> M6[("categories.json<br/>主旨 → 類別")]
+        M6 --> M7["寫入 output/類別/資料夾/<br/>mail_outlook_e01_daily_error_platform_…md<br/>（已存在不覆寫）"]
+    end
+
+    M --> M1
+    M7 --> LOG["log 記指令、封數、檔名、成功／失敗<br/>output/_logs/daily_….log"]
+    LOG -->|"失敗也繼續下一項"| L
+```
+
+- 要收集哪些信寫在 `jobs/*.json`（`args` 就是 `read_mail.py` 的參數），兩個檔案各自的 job 不同。
+- 目前的 job：數位開箱日（d01，每週）、程式錯誤通知／訊息（e01，每天）。
+- 產出：job 用 `--save`，執行器自動加 `--period`，檔名標上週期，例如
+  `output/e01_error_platform/all/mail_outlook_e01_daily_error_platform_7d_200l_yyyymmdd_hhMMss.md`；log：`output/_logs/<daily|weekly>_*.log`。
+- 排程尚未建立。要排程時用本機排程（Windows 工作排程器選「只在使用者登入時執行」或 Claude 桌面版 scheduled tasks），雲端排程連不到本機 Outlook。
+
+## 專案目錄架構
+
+```
+10-mail-read/
+├─ SKILL.md
+├─ README.md
+├─ categories.json          ← 主旨類別（--save 用）
+├─ jobs/
+│   ├─ daily.json           ← 每天要跑的讀信工作
+│   └─ weekly.json          ← 每週要跑的讀信工作
+├─ scripts/
+│   ├─ read_mail.py         ← 讀信
+│   ├─ run_jobs.py          ← 依設定檔依序執行
+│   ├─ run_daily.py         ← 等同 run_jobs.py jobs/daily.json
+│   └─ run_weekly.py        ← 等同 run_jobs.py jobs/weekly.json
+└─ output/                  ← 產出與 log（不進版控、不打包）
+```

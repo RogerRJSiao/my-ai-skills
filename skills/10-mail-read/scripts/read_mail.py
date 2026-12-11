@@ -310,13 +310,19 @@ def subject_category(subject: str) -> str:
     return data.get("default", "z99_others")
 
 
-def save_path(subject: str | list[str], folder: str, days: int, limit: int, read_at: dt.datetime) -> Path:
+def save_path(subject: str | list[str], folder: str, days: int, limit: int, read_at: dt.datetime,
+              period: str | None = None) -> Path:
     """output/<類別>/<folder>/mail_<來源>_<類別>_<days>d_<limit>l_yyyymmdd_hhMMss.md;
-    also creates the five folder dirs (inbox/sent/drafts/deleted/all) under the category."""
+    with period, it goes after the category code: e01_error_platform → e01_daily_error_platform.
+    Also creates the five folder dirs (inbox/sent/drafts/deleted/all) under the category."""
     cat = category_of([subject] if isinstance(subject, str) else subject)
     for f in [*FOLDERS, "all"]:
         (OUTPUT_DIR / cat / f).mkdir(parents=True, exist_ok=True)
-    return OUTPUT_DIR / cat / folder / f"mail_{SOURCE}_{cat}_{days}d_{limit}l_{read_at:%Y%m%d_%H%M%S}.md"
+    name = cat
+    if period:  # 排程執行（每天／每週）時標在類別代碼後面，手動執行不加
+        code, _, rest = cat.partition("_")
+        name = f"{code}_{period}_{rest}" if rest else f"{cat}_{period}"
+    return OUTPUT_DIR / cat / folder / f"mail_{SOURCE}_{name}_{days}d_{limit}l_{read_at:%Y%m%d_%H%M%S}.md"
 
 
 def resolve_out(raw: str, read_at: dt.datetime) -> Path:
@@ -341,6 +347,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--save", action="store_true",
                     help="存成 Markdown，路徑自動決定：output/<主旨類別>/<folder>/mail_outlook_<類別>_<days>d_<limit>l_yyyymmdd_hhMMss.md"
                          "（類別見 categories.json）")
+    ap.add_argument("--period", choices=["daily", "weekly"],
+                    help="搭配 --save：檔名標上執行週期，例如 mail_outlook_e01_daily_error_platform_…（run_jobs.py 會自動加）")
     ap.add_argument("--out", help="寫到檔案；相對路徑放在 output/，{date} = 讀取日期 yyyymmdd、{time} = 讀取時間 hhMMss；不覆寫")
     a = ap.parse_args(argv)
     raw_args = sys.argv[1:] if argv is None else list(argv)
@@ -348,6 +356,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if a.save and a.out:
         ap.error("--save 與 --out 只能擇一")
+    if a.period and not a.save:
+        ap.error("--period 只能搭配 --save")
     if a.save:
         try:
             category_of(a.subject)  # 先確認存得了，避免白跑一次搜尋
@@ -368,7 +378,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(mails, ensure_ascii=False, indent=2) if a.json else render_text(mails, header, a.body))
         return 0
 
-    out = save_path(a.subject, a.folder, a.days, a.limit, read_at) if a.save else resolve_out(a.out, read_at)
+    out = save_path(a.subject, a.folder, a.days, a.limit, read_at, a.period) if a.save else resolve_out(a.out, read_at)
     if out.exists():
         sys.exit(f"{out} 已存在，不覆寫")  # 唯讀工具，避免覆蓋既有紀錄
     # 依副檔名決定輸出格式

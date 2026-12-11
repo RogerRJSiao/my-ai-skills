@@ -1,0 +1,23 @@
+{
+  "_說明": "每天要收集的信寫在這裡的 jobs 清單；新增一筆 {name, enabled, args}（args 即 read_mail.py 參數，建議用 --save）加到陣列最後即可，不用改程式。",
+  "schedule": {
+    "frequency": "daily",
+    "time": "09:00"
+  },
+  "jobs": [
+    {
+      "name": "程式錯誤通知／訊息",
+      "enabled": true,
+      "args": [
+        "--subject", "程式錯誤通知",
+        "--subject", "程式錯誤訊息",
+        "--folder", "all",
+        "--days", "7",
+        "--limit", "200",
+        "--body",
+        "--exclude", "自動回覆",
+        "--save"
+      ]
+    }
+  ]
+}

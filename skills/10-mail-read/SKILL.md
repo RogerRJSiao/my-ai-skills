@@ -27,6 +27,7 @@ python scripts/read_mail.py --subject "<主旨關鍵字>" [--exact] [--folder in
 | 參數 | 說明 |
 |---|---|
 | `--folder all` | 搜整個信箱（含封存子資料夾）；收件匣找不到時，先問使用者再改用 all（使用者自己寄的公告通常在寄件備份或封存）。`all` 預設跳過草稿、已刪除的項目、垃圾郵件、寄件匣、同步問題、RSS 摘要（依系統資料夾代號判斷，含子資料夾）與非郵件資料夾（行事曆、連絡人…）；使用者要找誤刪的信或草稿時才加 `--include-all` |
+| `--period daily\|weekly` | 只能搭配 `--save`：檔名在類別代碼後標上週期（`e01_daily_error_platform`）；排程執行器會自動加 |
 | `--subject` / `--exact` | 「包含」比對會把各種空白（含不換行空白 `\xa0`）視為相同；`--exact` 則逐字比對。`--subject` 可重複，任一符合即算、結果合併成一份（例如 e01 的「程式錯誤通知」「程式錯誤訊息」）；搭配 `--save` 時所有主旨必須屬於同一類別 |
 | `--exclude` | 排除主旨含該文字的信，可重複（例如 `--exclude 自動回覆 --exclude RE:`）；同樣容忍各種空白 |
 | `--body` / `--json` | `--body` 附純文字內文（每封最多 4000 字），會先整理 Outlook 轉出的多餘空行：只有空白的行視為空行、連續空行合併成一行；`--json` 終端機輸出 JSON |
@@ -42,6 +43,31 @@ Outlook 沒開時會在背景啟動；跳出程式存取提示時，請使用者
 `subject`、`sender`、`received`（寄出時間 yyyy-mm-dd hh:mm:ss；優先用 SentOn，寄件備份的收件時間只存到分鐘）、`to`、`cc`、`attachments`（檔名清單）、`folder`、`is_mail`、`body`（有要求才給）、`source`（`outlook_local` 或 `m365`）
 
 `read_mail.py --json` 的輸出已是這些欄位（缺 `source`，由 Claude 補上 `outlook_local`）；連接器的結果由 Claude 對應成同樣欄位，對不上的留空。
+
+## 定期執行（每天／每週）
+
+同一組讀信工作依頻率分成兩個進入點，可手動執行，也可交給排程：
+
+| 頻率 | 進入點 | 設定檔 | 預定時間 |
+|---|---|---|---|
+| 每天 | `python scripts/run_daily.py` | `jobs/daily.json` | 09:00 |
+| 每週 | `python scripts/run_weekly.py` | `jobs/weekly.json` | 週一 09:30 |
+
+- 兩者都呼叫 `scripts/run_jobs.py <設定檔>`：依序執行設定檔裡 `enabled` 的 job，每個 job 的 `args` 就是 `read_mail.py` 的參數。
+- 目前的 job：數位開箱日（d01）、程式錯誤通知／訊息（e01，兩個主旨合併一份）；每天與每週內容相同。
+- job 用 `--save` 自動歸檔，`run_jobs.py` 會自動加上 `--period daily|weekly`，週期標在類別代碼後面，例如
+  `output/e01_error_platform/all/mail_outlook_e01_daily_error_platform_7d_200l_yyyymmdd_hhMMss.md`；手動執行（不加 `--period`）的檔名不變。
+- 一個 job 失敗不影響其他；exit code = 失敗數；每個 job 逾時 600 秒（多半是卡在 Outlook 程式存取提示）。
+- log：`output/_logs/<daily|weekly>_yyyymmdd_hhMMss.log`，記指令、封數、輸出檔名、成功／失敗，不記內文。
+- 要增減收集的信：改 `jobs/*.json` 的 `jobs` 清單（加一筆 `{"name", "enabled", "args"}`），不用改程式。
+- `schedule` 欄位只記錄預定時間，腳本不判斷時間；真正何時執行由排程決定。
+
+**Claude 設定排程時：**
+- 先向使用者確認（建立排程會改到系統設定），不要自行建立。
+- 只能用**本機**排程：Claude 桌面版的 scheduled tasks，或 Windows 工作排程器並選「只在使用者登入時執行」。
+  Outlook COM 需要使用者登入的桌面工作階段；雲端排程（`/schedule`）連不到本機 Outlook，不可用。
+- 時間照 `jobs/*.json` 的 `schedule`：每天 09:00 跑 `run_daily.py`、每週一 09:30 跑 `run_weekly.py`；
+  工作目錄設為本 skill 資料夾，python 用完整路徑。
 
 ## 流程
 
