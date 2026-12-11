@@ -3,7 +3,8 @@
 build_skill.py — package one skill folder as a portable .skill (zip) for
 Claude.ai upload or copying to another machine.
 
-Left out of the package: .venv/, __pycache__/, *.pyc, Excel lock files (~$*),
+Left out of the package: .venv/, __pycache__/, .session/ (login cookies),
+output/ (run results), *.pyc, Excel lock files (~$*),
 scripts/local_config.json (per-machine paths), .gitignore, and anything in
 assets/02_work/ except .gitkeep.
 
@@ -42,7 +43,7 @@ REPO = Path(__file__).resolve().parents[1]
 SKILLS_DIR = REPO / "skills"
 OUT_DIR = REPO / "dist"
 LOCAL_CONFIG = Path(__file__).resolve().parent / "local_config.json"
-SKIP_DIRS = {".venv", "__pycache__", ".git"}
+SKIP_DIRS = {".venv", "__pycache__", ".git", ".session", "output"}
 SKIP_FILES = {".gitignore", "local_config.json"}
 
 
