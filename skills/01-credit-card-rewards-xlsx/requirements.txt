@@ -1,4 +1,5 @@
-openpyxl>=3.1.0
-pandas>=2.0.0
-pymupdf>=1.23.0      # PDF 解析（import fitz）
-pillow>=10.0.0       # 圖片處理輔助
+# Keep this file ASCII-only: pip on Windows reads it with the locale codepage (cp950).
+openpyxl>=3.1.0,<4
+pandas>=2.0.0,<3
+pymupdf>=1.23.0,<2   # PDF parsing (import fitz)
+pillow>=10.0.0,<12   # image helpers

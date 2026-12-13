@@ -77,7 +77,7 @@
 
 ### 模式二：自動化 Pipeline — 適合批次處理多份 PDF
 
-> **前置需求：** 需安裝 Python，並執行 `pip install -r requirements.txt`
+> **前置需求：** 需安裝 Python，並依下方「環境建置」建立 `.venv` 安裝依賴
 
 1. 將銀行優惠 PDF 放入 `sample-data/`
 2. 將 `SKILL.md` 全文貼給 AI，附上以下指令：
@@ -92,11 +92,17 @@
 
 ---
 
-## 📦 環境需求
+## 📦 環境建置
 
-```bash
-pip install -r requirements.txt
+依賴寫在 `requirements.txt`（含版本範圍）。虛擬環境建在本資料夾的 `.venv`（不進版控），不要裝進系統 Python：
+
+```powershell
+cd skills/01-credit-card-rewards-xlsx
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt   # macOS/Linux：.venv/bin/python
 ```
+
+之後在本機執行腳本時用 `.venv\Scripts\python`，或先 `.venv\Scripts\Activate.ps1` 啟動環境（`deactivate` 離開）。
 
 ---
 
