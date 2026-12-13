@@ -28,6 +28,20 @@
 在本機處理整個梯次時（Claude Code），流程見下一節「運作流程與產出檔案」；各腳本的
 參數見 `SKILL.md` 的工具表。
 
+## 環境建置（本機執行時）
+
+依賴寫在 `requirements.txt`（openpyxl，含版本範圍）。在本機執行 scripts／engine 前，先在本資料夾建立
+`.venv`（不進版控、打包時排除），不要裝進系統 Python：
+
+```powershell
+cd skills/04-excel-grading
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt   # macOS/Linux：.venv/bin/python
+.venv\Scripts\python scripts/check_batch.py --batch <yyyymm>
+```
+
+安裝在 Claude（claude.ai）的 skill 不需要這一步，沙箱會自行安裝 openpyxl；所以 `SKILL.md` 的指令維持寫 `python`。
+
 ## 運作流程與產出檔案
 
 梯次資料夾是 `<資料根目錄>/grading/training_internal/S06_<yyyymm>/`（資料根目錄依序取

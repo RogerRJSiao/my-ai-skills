@@ -53,7 +53,9 @@ S06_<yyyymm>/
                         評閱任何一科或重跑三科彙總時都不可刪除已有的結果檔
 ```
 
-工具都在本 skill 資料夾內，只需要 Python 3.11+ 和 openpyxl：
+工具都在本 skill 資料夾內，只需要 Python 3.11+ 和 openpyxl（`requirements.txt`）。
+在使用者本機執行時，下表的 `python` 用本 skill 的 `.venv\Scripts\python`；沒有 `.venv` 時依 README「環境建置」建立，
+不要把套件裝進系統 Python。在 claude.ai 沙箱中照常用 `python`：
 
 | 工具 | 用途 |
 |---|---|
