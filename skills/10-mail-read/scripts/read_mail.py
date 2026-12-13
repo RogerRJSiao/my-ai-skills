@@ -2,7 +2,7 @@
 r"""
 read_mail.py — 從本機 Outlook（桌面版）讀取主旨符合條件的郵件。只讀，不寄信、不改信件狀態。
 
-需求：Windows、已安裝並設定好帳號的 Outlook 桌面版、pywin32（pip install pywin32）。
+需求：Windows、已安裝並設定好帳號的 Outlook 桌面版、pywin32（在 skill 資料夾執行 poetry install，裝進 .venv）。
 Outlook 沒開時會在背景啟動；若跳出「程式存取」安全性提示，請在 Outlook 視窗中允許。
 
 用法（在 skill 資料夾執行）：
@@ -178,9 +178,19 @@ def search(subject: str | list[str], folder: str = "inbox", days: int = 30, limi
     try:
         import win32com.client  # type: ignore
     except ImportError:
-        sys.exit("需要 pywin32：pip install pywin32")
+        sys.exit("需要 pywin32：在 skill 資料夾執行 poetry install，再用 poetry run python 執行")
 
-    ns = win32com.client.Dispatch("Outlook.Application").GetNamespace("MAPI")
+    import pywintypes  # type: ignore  # 隨 pywin32 安裝
+    try:
+        ns = win32com.client.Dispatch("Outlook.Application").GetNamespace("MAPI")
+    except pywintypes.com_error as e:
+        # CO_E_CLASSSTRING／REGDB_E_CLASSNOTREG：沒有註冊 Outlook.Application，
+        # 通常是沒裝傳統版 Outlook，或只有新版 Outlook（olk.exe，不支援 COM）
+        if e.hresult in (-2147221005, -2147221164):
+            sys.exit("找不到傳統版 Outlook 桌面版（COM 元件 Outlook.Application 未註冊）。\n"
+                     "新版 Outlook（Outlook for Windows）不支援 COM，本腳本無法使用；"
+                     "請在有傳統版 Outlook 的電腦執行，或改用 Microsoft 365 連接器。")
+        raise
     skipped = {"system": [], "non_mail": []}
     if folder == "all":
         targets = []
