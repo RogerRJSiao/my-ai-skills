@@ -57,7 +57,7 @@ my-ai-skills/
      `--no-copy` 也只打包
    - **Claude Code**：將資料夾複製到 `~/.claude/skills/` 或專案的 `.claude/skills/`
    - **其他 AI**：把 `SKILL.md` 全文貼給 AI，並附上指令「請依照此 Skill 執行」
-3. 若該 Skill 含 `requirements.txt`（01、04），先執行 `pip install -r requirements.txt`
+3. 在本機執行含 Python 腳本的 Skill（01、04、10）前，依該 Skill README 的「環境建置」在 Skill 資料夾建立 `.venv` 並安裝依賴（01、04 用 `requirements.txt`，10 用 Poetry）
 4. 提供素材（PDF、pbix 截圖、技術資料、學生 `.xlsx` 等），AI 即依 Skill 流程產出結果
 
 ---
@@ -84,7 +84,11 @@ my-ai-skills/
 - 輸出的 `.xlsx` 不納入版控（`outputs/` 已加入 `.gitignore`）
 - `assets/*.xlsx` 為輸出範本，**納入版控**（`.gitignore` 已豁免）；assets 子資料夾的規則寫在該 skill 自己的 `.gitignore`（例如 04）
 - `sample-data/*.pdf` 不納入版控（避免上傳銀行原始資料）
-- 有 Python 腳本的 Skill，依賴統一寫在該 Skill 的 `requirements.txt`
+- 有 Python 腳本的 Skill，依賴管理方式自選，但都要鎖住版本：
+  - `requirements.txt`：每個套件寫版本範圍（例如 `openpyxl>=3.1,<4`），用 `python -m venv .venv` 建環境
+  - Poetry：`pyproject.toml` + `poetry.lock` + `poetry.toml`（`virtualenvs.in-project = true`），三個都進版控
+- 虛擬環境一律建在該 Skill 資料夾的 `.venv`（不進版控，打包時排除），不要把套件裝進系統 Python
+- 建置步驟寫在該 Skill README 的「環境建置」段落；`SKILL.md` 的指令寫 `python …`，並註明本機執行時用該 Skill 的 `.venv`
 - 資料夾命名：`{兩位數編號}-{skill-name}`，`SKILL.md` 一律放在 Skill 資料夾根目錄
 
 ---
