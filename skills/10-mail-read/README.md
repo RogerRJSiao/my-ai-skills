@@ -9,13 +9,33 @@
 
 ## 需求
 
-- Windows + Outlook 桌面版（已設定帳號）
-- `pip install pywin32`
+- Windows + **傳統版** Outlook 桌面版（已設定帳號）；新版 Outlook（Outlook for Windows）不支援 COM，腳本無法使用
+- Python 3.11 以上、[Poetry](https://python-poetry.org/docs/) 2.x
+
+## 環境建置
+
+本 skill 用 Poetry 管理虛擬環境，依賴（pywin32）記在 `pyproject.toml`，確切版本鎖在 `poetry.lock`。
+`poetry.toml` 設定 `virtualenvs.in-project = true`，虛擬環境建在本資料夾的 `.venv`（不進版控）。
+
+```powershell
+cd skills/10-mail-read
+poetry install                 # 依 poetry.lock 建立 .venv 並安裝
+poetry env info --path         # 確認指向 ...\skills\10-mail-read\.venv
+```
+
+執行腳本有兩種方式，以下用法中的 `python` 都可以照這樣替換：
+
+```powershell
+poetry run python scripts/read_mail.py --subject "系統維護"   # 不用啟動環境
+Invoke-Expression (poetry env activate)                       # 或先啟動環境，再直接打 python …；用 deactivate 離開
+```
+
+不想依賴 Poetry 在 PATH 上（例如工作排程器）時，直接用 `.venv\Scripts\python.exe`。
 
 ## 用法
 
 ```powershell
-# 先切到這個 skill 的目錄，腳本路徑才對得上
+# 先切到這個 skill 的目錄，腳本路徑才對得上；python 用本 skill 的 .venv（見「環境建置」）
 cd skills/10-mail-read
 
 # 預設：收件匣、近 30 天、主旨包含，印在終端機（純文字）
@@ -119,9 +139,11 @@ python scripts/read_mail.py --subject "程式錯誤通知" --subject "程式錯�
 ## 定期執行（每天／每週）
 
 ```powershell
-python scripts/run_daily.py     # jobs/daily.json，預定每天 09:00
-python scripts/run_weekly.py    # jobs/weekly.json，預定每週一 09:30
+poetry run python scripts/run_daily.py     # jobs/daily.json，預定每天 09:00
+poetry run python scripts/run_weekly.py    # jobs/weekly.json，預定每週一 09:30
 ```
+
+`run_jobs.py` 用同一個 python（`sys.executable`）呼叫 `read_mail.py`，所以子程序也在 `.venv` 裡。
 
 ```mermaid
 flowchart TD
@@ -155,6 +177,7 @@ flowchart TD
 - 產出：job 用 `--save`，執行器自動加 `--period`，檔名標上週期，例如
   `output/e01_error_platform/all/mail_outlook_e01_daily_error_platform_7d_200l_yyyymmdd_hhMMss.md`；log：`output/_logs/<daily|weekly>_*.log`。
 - 排程尚未建立。要排程時用本機排程（Windows 工作排程器選「只在使用者登入時執行」或 Claude 桌面版 scheduled tasks），雲端排程連不到本機 Outlook。
+  程式填 `<本 skill 完整路徑>\.venv\Scripts\python.exe`，引數 `scripts\run_daily.py`，起始位置設為本 skill 資料夾。
 
 ## 專案目錄架構
 
@@ -162,6 +185,10 @@ flowchart TD
 10-mail-read/
 ├─ SKILL.md
 ├─ README.md
+├─ pyproject.toml           ← Poetry 專案設定（依賴：pywin32）
+├─ poetry.lock              ← 鎖定的確切版本
+├─ poetry.toml              ← 虛擬環境建在本資料夾的 .venv
+├─ .venv/                   ← 虛擬環境（poetry install 產生，不進版控）
 ├─ categories.json          ← 主旨類別（--save 用）
 ├─ jobs/
 │   ├─ daily.json           ← 每天要跑的讀信工作

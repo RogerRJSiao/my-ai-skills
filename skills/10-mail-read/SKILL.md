@@ -22,6 +22,9 @@ python scripts/read_mail.py --subject "<主旨關鍵字>" [--exact] [--folder in
                             [--days 30] [--limit 20] [--exclude <文字>]... [--body] [--json] [--save | --out <檔案>]
 ```
 
+本機執行時，`python` 一律用本 skill 的虛擬環境：`poetry run python scripts/...`（或 `.venv\Scripts\python.exe`）。
+沒有 `.venv` 時先執行 `poetry install`（見 README「環境建置」），不要把 pywin32 裝到系統 Python。
+
 不帶任何參數時的預設行為：收件匣、最近 30 天、主旨「包含」關鍵字、最多 20 封、不含內文。
 
 | 參數 | 說明 |
@@ -67,7 +70,7 @@ Outlook 沒開時會在背景啟動；跳出程式存取提示時，請使用者
 - 只能用**本機**排程：Claude 桌面版的 scheduled tasks，或 Windows 工作排程器並選「只在使用者登入時執行」。
   Outlook COM 需要使用者登入的桌面工作階段；雲端排程（`/schedule`）連不到本機 Outlook，不可用。
 - 時間照 `jobs/*.json` 的 `schedule`：每天 09:00 跑 `run_daily.py`、每週一 09:30 跑 `run_weekly.py`；
-  工作目錄設為本 skill 資料夾，python 用完整路徑。
+  工作目錄設為本 skill 資料夾，python 用本 skill `.venv\Scripts\python.exe` 的完整路徑（不依賴 poetry 在 PATH 上）。
 
 ## 流程
 
