@@ -1,0 +1,42 @@
+"""Run a script-only skill's own scripts in its own virtualenv."""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+
+def venv_python(skill_dir: Path) -> Path:
+    """The python executable of `skill_dir`'s own `.venv` (poetry/venv layout)."""
+    sub = Path("Scripts/python.exe") if sys.platform == "win32" else Path("bin/python")
+    python = skill_dir / ".venv" / sub
+    if not python.exists():
+        raise FileNotFoundError(
+            f"{skill_dir} 尚未建立 .venv，請先在該 skill 目錄執行 poetry install"
+        )
+    return python
+
+
+def run_script(
+    skill_dir: Path,
+    script: str,
+    args: list[str] = (),
+    *,
+    timeout: int = 3600,
+) -> dict:
+    """Run `script` (relative to `skill_dir`) with `args` under that skill's own
+    .venv, cwd set to `skill_dir`. Returns {"returncode", "stdout", "stderr"}."""
+    cmd = [str(venv_python(skill_dir)), script, *args]
+    try:
+        r = subprocess.run(
+            cmd,
+            cwd=skill_dir,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        raise ValueError(f"執行逾時（超過 {timeout} 秒）：{script}")
+    return {"returncode": r.returncode, "stdout": r.stdout, "stderr": r.stderr}
