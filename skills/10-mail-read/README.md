@@ -231,6 +231,20 @@ flowchart TD
 - MCP tool 只是多一條「隨選」的呼叫路徑，不會取代本機排程（見 [定期執行（每天／每週）](#定期執行每天每週)）；排程仍直接呼叫 `run_daily.py`，跟 MCP 連線與否無關。
 - 詳見 `mcp-server/README.md`（server 清單、tools、架構、如何為其他「純 script、無 engine」的 skill 新增 server）。
 
+### 實際畫面
+
+`kd-mail-read` 連線成功後，在 Claude Code 的 `/mcp` 清單裡會顯示為已連線，狀態是 2 個 tools：
+
+![MCP servers 清單，kd-mail-read 已連線](images/mcp_kd_mail_read_01.png)
+
+![/mcp list 看 kd-mail-read 詳情：Connected · 2 tools](images/mcp_kd_mail_read_02.png)
+
+直接在對話中請 Claude 呼叫 `mail_run_weekly`，就能同步跑完 `jobs/weekly.json`，再用讀到的信件內容回答問題（例如摘要各季主題）：
+
+![對話中呼叫 mail_run_weekly，摘要四個季度的主題](images/mcp_kd_mail_read_03.png)
+
+![對話中呼叫 mail_run_weekly，只摘要 BI 相關場次](images/mcp_kd_mail_read_04.png)
+
 ## 專案目錄架構
 
 ```
