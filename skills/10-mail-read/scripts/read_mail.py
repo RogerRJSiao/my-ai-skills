@@ -14,7 +14,7 @@ Outlook 沒開時會在背景啟動；若跳出「程式存取」安全性提示
     python scripts/read_mail.py --subject "週報" --folder all --include-all   # 連草稿、已刪除的項目等也搜
     python scripts/read_mail.py --subject "週報" --exclude 自動回覆 --exclude RE:   # 排除主旨含這些字的信
     python scripts/read_mail.py --subject "程式錯誤通知" --subject "程式錯誤訊息" --folder all --days 7 --limit 200 --body --save
-        # → output/e01_error_platform/all/mail_outlook_e01_error_platform_7d_200l_yyyymmdd_hhMMss.md（兩個主旨合併一份）
+        # → output/kd60_error_erp_platform/all/mail_outlook_kd60_error_erp_platform_7d_200l_yyyymmdd_hhMMss.md（兩個主旨合併一份）
     python scripts/read_mail.py --subject "週報" --out "weekly_{date}_{time}.md"   # 存到 output/weekly_yyyymmdd_hhMMss.md
 
 --out 的相對路徑一律放在 skill 資料夾的 output/（read_mail.py 的 ..\..\output），
@@ -323,7 +323,7 @@ def subject_category(subject: str) -> str:
 def save_path(subject: str | list[str], folder: str, days: int, limit: int, read_at: dt.datetime,
               period: str | None = None) -> Path:
     """output/<類別>/<folder>/mail_<來源>_<類別>_<days>d_<limit>l_yyyymmdd_hhMMss.md;
-    with period, it goes after the category code: e01_error_platform → e01_daily_error_platform.
+    with period, it goes after the category code: kd60_error_erp_platform → kd60_daily_error_erp_platform.
     Also creates the five folder dirs (inbox/sent/drafts/deleted/all) under the category."""
     cat = category_of([subject] if isinstance(subject, str) else subject)
     for f in [*FOLDERS, "all"]:
@@ -358,7 +358,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="存成 Markdown，路徑自動決定：output/<主旨類別>/<folder>/mail_outlook_<類別>_<days>d_<limit>l_yyyymmdd_hhMMss.md"
                          "（類別見 categories.json）")
     ap.add_argument("--period", choices=["daily", "weekly"],
-                    help="搭配 --save：檔名標上執行週期，例如 mail_outlook_e01_daily_error_platform_…（run_jobs.py 會自動加）")
+                    help="搭配 --save：檔名標上執行週期，例如 mail_outlook_kd60_daily_error_erp_platform_…（run_jobs.py 會自動加）")
     ap.add_argument("--out", help="寫到檔案；相對路徑放在 output/，{date} = 讀取日期 yyyymmdd、{time} = 讀取時間 hhMMss；不覆寫")
     a = ap.parse_args(argv)
     raw_args = sys.argv[1:] if argv is None else list(argv)

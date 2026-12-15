@@ -30,11 +30,11 @@ python scripts/read_mail.py --subject "<主旨關鍵字>" [--exact] [--folder in
 | 參數 | 說明 |
 |---|---|
 | `--folder all` | 搜整個信箱（含封存子資料夾）；收件匣找不到時，先問使用者再改用 all（使用者自己寄的公告通常在寄件備份或封存）。`all` 預設跳過草稿、已刪除的項目、垃圾郵件、寄件匣、同步問題、RSS 摘要（依系統資料夾代號判斷，含子資料夾）與非郵件資料夾（行事曆、連絡人…）；使用者要找誤刪的信或草稿時才加 `--include-all` |
-| `--period daily\|weekly` | 只能搭配 `--save`：檔名在類別代碼後標上週期（`e01_daily_error_platform`）；排程執行器會自動加 |
-| `--subject` / `--exact` | 「包含」比對會把各種空白（含不換行空白 `\xa0`）視為相同；`--exact` 則逐字比對。`--subject` 可重複，任一符合即算、結果合併成一份（例如 e01 的「程式錯誤通知」「程式錯誤訊息」）；搭配 `--save` 時所有主旨必須屬於同一類別 |
+| `--period daily\|weekly` | 只能搭配 `--save`：檔名在類別代碼後標上週期（`kd60_daily_error_erp_platform`）；排程執行器會自動加 |
+| `--subject` / `--exact` | 「包含」比對會把各種空白（含不換行空白 `\xa0`）視為相同；`--exact` 則逐字比對。`--subject` 可重複，任一符合即算、結果合併成一份（例如 kd60 的「程式錯誤通知」「程式錯誤訊息」）；搭配 `--save` 時所有主旨必須屬於同一類別 |
 | `--exclude` | 排除主旨含該文字的信，可重複（例如 `--exclude 自動回覆 --exclude RE:`）；同樣容忍各種空白 |
 | `--body` / `--json` | `--body` 附純文字內文（每封最多 4000 字），會先整理 Outlook 轉出的多餘空行：只有空白的行視為空行、連續空行合併成一行；`--json` 終端機輸出 JSON |
-| `--save` | 存成 Markdown，自動放到 `output/<主旨類別>/<folder>/mail_outlook_<類別>_<查詢最大日數>d_<查詢最大信件數>l_<執行日期>_<執行時間>.md`；類別依 `categories.json` 用 `--subject` 對照（`d01_dx_workshop`、`e01_error_platform`，其他歸 `z99_others`），第一次存某類別時建好 inbox／sent／drafts／deleted／all 五個資料夾。不能與 `--out` 同時用。使用者要存檔又沒指定檔名時優先用 `--save` |
+| `--save` | 存成 Markdown，自動放到 `output/<主旨類別>/<folder>/mail_outlook_<類別>_<查詢最大日數>d_<查詢最大信件數>l_<執行日期>_<執行時間>.md`；類別依 `categories.json` 用 `--subject` 對照（`kd01_info_dx_by_workshop`、`kd60_error_erp_platform`，其他歸 `z99_others`），第一次存某類別時建好 inbox／sent／drafts／deleted／all 五個資料夾。不能與 `--out` 同時用。使用者要存檔又沒指定檔名時優先用 `--save` |
 | `--out` | 寫檔：相對路徑一律放在 skill 的 `output/`（不進版控），`{date}` 換成讀取日期 yyyymmdd、`{time}` 換成讀取時間 hhMMss（24 小時制），副檔名決定格式（`.md` Markdown、`.json` JSON、其他純文字），已存在不覆寫。例：`--out "dx_mails_{date}_{time}.md"` → `output/dx_mails_20261210_154750.md`。`.md` 檔頭依序記錄：條件、範圍、讀取時間（到秒）、來源、封數、執行指令（完整命令列，可直接重跑） |
 
 Outlook 沒開時會在背景啟動；跳出程式存取提示時，請使用者自己在 Outlook 允許，不要代按。
@@ -57,9 +57,9 @@ Outlook 沒開時會在背景啟動；跳出程式存取提示時，請使用者
 | 每週 | `python scripts/run_weekly.py` | `jobs/weekly.json` | 週一 09:30 |
 
 - 兩者都呼叫 `scripts/run_jobs.py <設定檔>`：依序執行設定檔裡 `enabled` 的 job，每個 job 的 `args` 就是 `read_mail.py` 的參數。
-- 目前的 job：數位開箱日（d01）、程式錯誤通知／訊息（e01，兩個主旨合併一份）；每天與每週內容相同。
+- 目前的 job：數位開箱日（kd01）、程式錯誤通知／訊息（kd60，兩個主旨合併一份）；每天與每週內容相同。
 - job 用 `--save` 自動歸檔，`run_jobs.py` 會自動加上 `--period daily|weekly`，週期標在類別代碼後面，例如
-  `output/e01_error_platform/all/mail_outlook_e01_daily_error_platform_7d_200l_yyyymmdd_hhMMss.md`；手動執行（不加 `--period`）的檔名不變。
+  `output/kd60_error_erp_platform/all/mail_outlook_kd60_daily_error_erp_platform_7d_200l_yyyymmdd_hhMMss.md`；手動執行（不加 `--period`）的檔名不變。
 - 一個 job 失敗不影響其他；exit code = 失敗數；每個 job 逾時 600 秒（多半是卡在 Outlook 程式存取提示）。
 - log：`output/_logs/<daily|weekly>_yyyymmdd_hhMMss.log`，記指令、封數、輸出檔名、成功／失敗，不記內文。
 - 要增減收集的信：改 `jobs/*.json` 的 `jobs` 清單（加一筆 `{"name", "enabled", "args"}`），不用改程式。
