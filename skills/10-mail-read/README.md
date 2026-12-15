@@ -12,6 +12,29 @@
 - Windows + **傳統版** Outlook 桌面版（已設定帳號）；新版 Outlook（Outlook for Windows）不支援 COM，腳本無法使用
 - Python 3.11 以上、[Poetry](https://python-poetry.org/docs/) 2.x
 
+### 不用先開 Outlook 也能讀信
+
+執行前不必手動開啟 Outlook。腳本透過 COM 自動化取得 Outlook（`scripts/read_mail.py`）：
+
+```python
+ns = win32com.client.Dispatch("Outlook.Application").GetNamespace("MAPI")
+```
+
+1. **啟動**：如果 Outlook 已經在執行，就直接連上；如果沒有，Windows 會依 COM 註冊，在背景啟動一個沒有視窗的 `OUTLOOK.EXE /embedding`。
+2. **讀取**：`GetNamespace("MAPI")` 用預設的 Outlook 設定檔登入，沿用目前 Windows 和 Office 的登入身分，不需要輸入密碼。信件主要從本機的 `.ost` 快取讀取，必要時才連線 Exchange／M365。
+3. **結束**：腳本結束後會放開 COM 連線。以 `/embedding` 啟動的 Outlook 沒有使用者開的視窗，最後一個連線放開後就會自動關閉。程式沒有呼叫 `Quit()`，所以如果是你自己開著的 Outlook，執行完不會被關掉。
+
+一次執行通常只要幾秒，事後用 `Get-Process OUTLOOK` 查不到 Outlook 是正常的。想確認它確實有被啟動，可以在另一個視窗持續監看，然後執行腳本：
+
+```powershell
+while ($true) { Get-Process OUTLOOK -ErrorAction SilentlyContinue | Select-Object Id, StartTime; Start-Sleep 1 }
+```
+
+注意：
+
+- 這台電腦必須裝有傳統版 Outlook，而且有可用的設定檔，否則腳本會停在「找不到傳統版 Outlook 桌面版」的錯誤。
+- 只要是以你的 Windows 帳號執行的程式，都能用同樣的方式讀取你的信箱。這是 Outlook COM 本身的行為，不是本腳本另外取得的權限。
+
 ## 環境建置
 
 本 skill 用 Poetry 管理虛擬環境，依賴（pywin32）記在 `pyproject.toml`，確切版本鎖在 `poetry.lock`。
