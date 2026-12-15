@@ -18,6 +18,20 @@
         "--exclude", "自動回覆",
         "--save"
       ]
+    },
+    {
+      "name": "月結／盤點",
+      "enabled": true,
+      "args": [
+        "--subject", "月結",
+        "--subject", "盤點",
+        "--folder", "all",
+        "--days", "65",
+        "--limit", "200",
+        "--body",
+        "--exclude", "自動回覆",
+        "--save"
+      ]
     }
   ]
 }

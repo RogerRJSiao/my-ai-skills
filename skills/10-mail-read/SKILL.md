@@ -57,7 +57,7 @@ Outlook 沒開時會在背景啟動；跳出程式存取提示時，請使用者
 | 每週 | `python scripts/run_weekly.py` | `jobs/weekly.json` | 週一 09:30 |
 
 - 兩者都呼叫 `scripts/run_jobs.py <設定檔>`：依序執行設定檔裡 `enabled` 的 job，每個 job 的 `args` 就是 `read_mail.py` 的參數。
-- 目前的 job：數位開箱日（kd01）、程式錯誤通知／訊息（kd60，兩個主旨合併一份）；每天與每週內容相同。
+- 目前的 job：`daily.json`——程式錯誤通知／訊息（kd60，兩個主旨合併一份）、月結／盤點（kd61_info_inventory_settlement，兩個主旨合併一份）；`weekly.json`——數位開箱日（kd01_info_dx_by_workshop）。
 - job 用 `--save` 自動歸檔，`run_jobs.py` 會自動加上 `--period daily|weekly`，週期標在類別代碼後面，例如
   `output/kd60_error_erp_platform/all/mail_outlook_kd60_daily_error_erp_platform_7d_200l_yyyymmdd_hhMMss.md`；手動執行（不加 `--period`）的檔名不變。
 - 一個 job 失敗不影響其他；exit code = 失敗數；每個 job 逾時 600 秒（多半是卡在 Outlook 程式存取提示）。

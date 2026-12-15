@@ -106,6 +106,7 @@ python scripts/read_mail.py --subject "程式錯誤通知" --subject "程式錯�
   |---|---|
   | `kd01_info_dx_by_workshop` | 【數位開箱日 Office Hour】活動說明及報名連結 |
   | `kd60_error_erp_platform` | 程式錯誤通知、程式錯誤訊息 |
+  | `kd61_info_inventory_settlement` | 月結、盤點 |
   | `z99_others` | 其他都不符合時 |
 
 - 要新增類別或主旨，改 `categories.json` 就好，不用改程式。
@@ -173,7 +174,7 @@ flowchart TD
 ```
 
 - 要收集哪些信寫在 `jobs/*.json`（`args` 就是 `read_mail.py` 的參數），兩個檔案各自的 job 不同。
-- 目前的 job：數位開箱日（kd01，每週）、程式錯誤通知／訊息（kd60，每天）。
+- 目前的 job：數位開箱日（kd01_info_dx_by_workshop，每週）、程式錯誤通知／訊息（kd60，每天）、月結／盤點（kd61_info_inventory_settlement，每天）。
 - 產出：job 用 `--save`，執行器自動加 `--period`，檔名標上週期，例如
   `output/kd60_error_erp_platform/all/mail_outlook_kd60_daily_error_erp_platform_7d_200l_yyyymmdd_hhMMss.md`；log：`output/_logs/<daily|weekly>_*.log`。
 - 排程尚未建立。要排程時用本機排程（Windows 工作排程器選「只在使用者登入時執行」或 Claude 桌面版 scheduled tasks），雲端排程連不到本機 Outlook。

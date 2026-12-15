@@ -3,6 +3,7 @@
   "default": "z99_others",
   "categories": {
     "kd01_info_dx_by_workshop": ["【數位開箱日 Office Hour】活動說明及報名連結"],
-    "kd60_error_erp_platform": ["程式錯誤通知", "程式錯誤訊息"]
+    "kd60_error_erp_platform": ["程式錯誤通知", "程式錯誤訊息"],
+    "kd61_info_inventory_settlement": ["月結", "盤點"]
   }
 }
