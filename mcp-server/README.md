@@ -10,6 +10,7 @@
 |---|---|---|---|---|---|
 | `kd-grading-internal` | `training_internal`（內訓） | `gi_` | 8101 | 主機 A | 04-excel-grading（05-word-grading、06-ppt-grading 規劃中） |
 | `kd-grading-external` | `training_external`（外訓） | `ge_` | 8102 | 主機 B | （07-powerbi-grading 規劃中） |
+| `kd-mail-read` | — | `mail_` | 8103 | 本機限定（需連本機 Outlook） | 10-mail-read |
 
 ## 安裝
 
@@ -87,6 +88,19 @@ kd-grading-internal --help                                    # 安裝後的 ent
 - **`分數加總` 用 `SUMIFS(工號, 姓名)`：** 已知案例中有兩位學生共用工號 242000，只靠姓名或只靠工號都可能加錯人。
 - **寫檔保護：** 不覆寫既有輸出（除非 `overwrite=true`）。同一學生已在結果檔時預設報錯，可用 `on_duplicate="replace"` 取代舊資料。
 
+## Tools（mail_read toolkit，`mail_` 前綴）
+
+跟 grading toolkit 不同：`10-mail-read` 沒有 engine，這組 tool 只是在它自己的 `.venv`
+裡用子行程跑它既有的腳本（`core/skill_runner.py`），不接受任意 `read_mail.py` 參數。
+
+| Tool | 用途 | 會寫檔？ |
+|---|---|---|
+| `mail_run_daily` | 跑 `jobs/daily.json`（`scripts/run_jobs.py`），同步執行到所有 job 跑完 | 是（寫 `output/` 底下的信件與 `_logs/` 的 log，由 `read_mail.py`／`run_jobs.py` 本身負責） |
+| `mail_run_weekly` | 同上，跑 `jobs/weekly.json` | 是（同上） |
+
+兩者都回傳 `{"config", "exit_code"（= `failed_jobs`，0 代表全部成功）, "log_path", "output_tail"}`。
+只能在裝了傳統版 Outlook 的本機執行；沒有雲端／HTTP 部署的情境。
+
 ## 設定與安全
 
 | 環境變數 | CLI 參數 | 說明 | 預設 |
@@ -114,20 +128,23 @@ mcp-server/
 │  │  ├─ security.py               #   PathPolicy：讀／寫白名單
 │  │  ├─ logging.py                #   稽核 log（JSON Lines）
 │  │  ├─ registry.py               #   掃描 skills/*/skill.toml，依 domain 篩選
-│  │  └─ grading/
-│  │     ├─ models.py              #   ItemScore/GradeResult、檔名解析、overrides、簡述草稿
-│  │     └─ engines/               #   依 skill.toml 的 engine_path 載入 skill 的 engine/
-│  │        ├─ base.py             #   Engine 介面：inspect / score / rubric / results
-│  │        └─ __init__.py         #   依 engine_path 從 skill 資料夾載入
-│  │                               #   （04-excel-grading 的 xlsx_s06 放在 skills/04-excel-grading/engine/）
+│  │  ├─ grading/
+│  │  │  ├─ models.py              #   ItemScore/GradeResult、檔名解析、overrides、簡述草稿
+│  │  │  └─ engines/               #   依 skill.toml 的 engine_path 載入 skill 的 engine/
+│  │  │     ├─ base.py             #   Engine 介面：inspect / score / rubric / results
+│  │  │     └─ __init__.py         #   依 engine_path 從 skill 資料夾載入
+│  │  │                            #   （04-excel-grading 的 xlsx_s06 放在 skills/04-excel-grading/engine/）
+│  │  └─ skill_runner.py           #   純 script、無 engine 的 skill：在它自己的 .venv 裡跑它的腳本
 │  ├─ runtime/                     # ② 啟動與傳輸
 │  │  ├─ transport.py              #   CLI、stdio / streamable-http、Host 白名單
 │  │  └─ tooling.py                #   tool 包裝：稽核 log＋可預期錯誤轉 ToolError
 │  ├─ toolkits/                    # ③ 可重用的 tool 組
-│  │  └─ grading.py                #   register(mcp, *, domain, prefix, data_root, output, ...)
+│  │  ├─ grading.py                #   register(mcp, *, domain, prefix, data_root, output, ...)
+│  │  └─ mail_read.py              #   register(mcp, *, prefix, skill_dir, ...)（包 skill_runner）
 │  └─ servers/                     # ④ 實際啟動的 server
 │     ├─ grading_internal/         #   kd-grading-internal（內訓）→ 主機 A
-│     └─ grading_external/         #   kd-grading-external（外訓）→ 主機 B
+│     ├─ grading_external/         #   kd-grading-external（外訓）→ 主機 B
+│     └─ mail_read/                #   kd-mail-read（讀信排程）→ 本機限定
 ```
 
 相依方向：`servers → toolkits → core`、`runtime → core`。`core/` 不 import `mcp`。
@@ -173,6 +190,24 @@ result_template = "assets/..."
 複製 `servers/grading_internal/`，改 `NAME`、`DOMAIN`、`PREFIX`、`DEFAULT_PORT`，
 並在 `pyproject.toml` 加 entry point。
 
+### 新增一個「純 script、無 engine」的 skill（例如 10-mail-read）
+
+這種 skill 沒有 grading 那種可以在 MCP server 行程內直接呼叫的 Engine，只有
+`scripts/`，而且往往需要該 skill 自己 `.venv` 裡的套件（例如 `pywin32`）才能跑，
+所以不能像 grading 一樣用 `core/registry.py` 掃描 `skill.toml`，而是直接用
+`core/skill_runner.py` 開子行程執行：
+
+1. 在 `toolkits/` 新增一個小檔案（參考 `toolkits/mail_read.py`），寫
+   `register(mcp, *, prefix, skill_dir, audit=None)`，裡面用
+   `skill_runner.run_script(skill_dir, "scripts/xxx.py", [...])` 包成一個或多個 MCP tool。
+2. 比照「新增一個 server」複製 `servers/grading_internal/`（或直接比照
+   `servers/mail_read/`），改成呼叫這個新 toolkit，`skill_dir` 指到該 skill 的資料夾。
+3. 在 `.mcp.json` 與 `pyproject.toml` 加上這個新 server。
+
+這種 skill 的 toolkit 不需要 `core/registry.py`（沒有 `skill.toml` 掃描）或
+`core/security.py`（PathPolicy 任意路徑讀寫）——只固定呼叫該 skill 已知的腳本與設定檔，
+不開放任意路徑參數。
+
 ## Roadmap（尚未實作）
 
 | 模組 | 用途 | 何時做 |
@@ -180,5 +215,4 @@ result_template = "assets/..."
 | `runtime/auth.py` | HTTP token → 使用者 ID，寫入稽核 log 的 `user` 欄位 | IIS 對外開放前（目前只綁 127.0.0.1） |
 | `core/masking.py` | log 與回傳內容的姓名／工號遮罩 | 外訓 server 上線前 |
 | `core/jobs.py` + `toolkits/jobs.py` | 批次評分佇列：job_submit / job_status | 一次評分量超過 MCP 逾時時 |
-| `core/skill_runner.py` | 以子行程執行 skill 自帶的 scripts | 出現只有 script、沒有 engine 的 skill 時 |
 | 05–07 各自的 `engine/`（docx／pptx／pbix），extras `powerbi` / `http` | 05–07 評分 | 05–07 開發時 |
