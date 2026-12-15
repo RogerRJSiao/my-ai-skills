@@ -203,6 +203,34 @@ flowchart TD
 - 排程尚未建立。要排程時用本機排程（Windows 工作排程器選「只在使用者登入時執行」或 Claude 桌面版 scheduled tasks），雲端排程連不到本機 Outlook。
   程式填 `<本 skill 完整路徑>\.venv\Scripts\python.exe`，引數 `scripts\run_daily.py`，起始位置設為本 skill 資料夾。
 
+## 透過 MCP 執行（kd-mail-read）
+
+### 執行時的呼叫鏈
+```mermaid
+flowchart TD
+    U["Claude 呼叫 mail_run_daily"] --> S["kd-mail-read server<br/>（由 mcp-server/.venv 啟動，常駐等待）"]
+    S --> T["toolkits/mail_read.py：run_daily()"]
+    T --> K["core/skill_runner.run_script()"]
+    K --> V["子行程（每次呼叫才新開 venv）<br/>10-mail-read/.venv/Scripts/python.exe<br/>scripts/run_jobs.py jobs/daily.json"]
+    V --> RJ["run_jobs.py 依序呼叫 read_mail.py"]
+    RJ --> O[("本機傳統版 Outlook（COM）")]
+    RJ --> LOG[("output/_logs/daily_*.log")]
+    T --> RESP(["回傳 {exit_code, failed_jobs,<br/>log_path, output_tail}"])
+```
+
+### 建置過程
+
+1. `core/skill_runner.py`：通用的 `venv_python()`＋`run_script()`。
+2. `toolkits/mail_read.py`：`register()` → `mail_run_daily`／`mail_run_weekly`。
+3. `servers/mail_read/`：組裝成獨立的 `kd-mail-read` server（prefix `mail`，port 8103）。
+4. `.mcp.json` ＋ `pyproject.toml`：註冊 `kd-mail-read`，Claude 才連得到。
+
+### 執行機制
+- 兩個獨立的 venv：`mcp-server/.venv`（只跑 server 本身，裝 `mcp`）啟動一次、常駐；
+  `skills/10-mail-read/.venv`（已安裝 `pywin32`）每次呼叫才新開子行程、跑完即結束，兩者不能混用。
+- MCP tool 只是多一條「隨選」的呼叫路徑，不會取代本機排程（見 [定期執行（每天／每週）](#定期執行每天每週)）；排程仍直接呼叫 `run_daily.py`，跟 MCP 連線與否無關。
+- 詳見 `mcp-server/README.md`（server 清單、tools、架構、如何為其他「純 script、無 engine」的 skill 新增 server）。
+
 ## 專案目錄架構
 
 ```
