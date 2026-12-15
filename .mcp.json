@@ -4,6 +4,11 @@
       "type": "stdio",
       "command": "mcp-server/.venv/Scripts/python.exe",
       "args": ["-m", "kd_mcp.servers.grading_internal"]
+    },
+    "kd-mail-read": {
+      "type": "stdio",
+      "command": "mcp-server/.venv/Scripts/python.exe",
+      "args": ["-m", "kd_mcp.servers.mail_read"]
     }
   }
 }

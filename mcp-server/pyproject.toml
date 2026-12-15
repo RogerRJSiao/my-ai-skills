@@ -20,6 +20,7 @@ office = ["openpyxl>=3.1"]
 [project.scripts]
 kd-grading-internal = "kd_mcp.servers.grading_internal.__main__:main"
 kd-grading-external = "kd_mcp.servers.grading_external.__main__:main"
+kd-mail-read = "kd_mcp.servers.mail_read.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
