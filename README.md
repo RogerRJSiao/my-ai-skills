@@ -105,3 +105,44 @@ my-ai-skills/
 排除版控   ❌  skills/**/scripts/local_config.json （本機資料根目錄設定）
 排除版控   ❌  skills/04-excel-grading/assets/02_work/**（學員作業副本，只留 .gitkeep）
 ```
+
+---
+
+## 🔧 疑難排解
+
+### SSL 憑證錯誤 (開發階段、部署階段)
+
+在公司網路（有 SSL 攔截的 proxy）下執行 `pip install` 或 `poetry install`，可能出現：
+
+```
+SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate in certificate chain'))
+```
+
+主因是公司內網的 proxy 用了自簽憑證，置換來自外部機構的憑證 (如 pypi.org)，造成 Python/Poetry 預設的憑證清單不認得自簽憑證而 SSL 報錯。
+
+解法是取得公司的根憑證，設定這 2 個環境變數指向它：
+> - `REQUESTS_CA_BUNDLE`
+> - `SSL_CERT_FILE`
+
+這兩個是 Python 生態系的慣例變數，不是某個特定腳本寫死去讀的，而是很多工具的底層 HTTP/SSL 函式庫（如 `requests`、標準 `ssl` 模組）會自動檢查它們，`pip`、`poetry` 等工具因此也會受惠。
+
+**設成 Windows 使用者環境變數（只設定一次，對所有專案、終端機都永久有效）：**
+
+PowerShell（不需系統管理員權限）：
+
+```powershell
+[Environment]::SetEnvironmentVariable("REQUESTS_CA_BUNDLE", "<你的 CA 憑證檔路徑>", "User")
+[Environment]::SetEnvironmentVariable("SSL_CERT_FILE", "<你的 CA 憑證檔路徑>", "User")
+```
+
+或用 GUI：「設定」→ 搜尋「編輯系統環境變數」→「環境變數」→ 在「使用者變數」區塊按「新增」，依序新增上面兩個變數。
+
+設定後，**務必重開終端機**（含 VS Code 內建終端機）才會生效。
+
+若只是想測一次、不想永久設定，也可以只在單次指令前加上：
+
+```powershell
+$env:REQUESTS_CA_BUNDLE = "<你的 CA 憑證檔路徑>"
+$env:SSL_CERT_FILE = "<你的 CA 憑證檔路徑>"
+poetry install
+```
