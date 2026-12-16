@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+r"""
+write_mail.py — 在本機 Outlook（桌面版）建立郵件草稿。只建草稿，絕不呼叫 Send()，
+寄出一律由使用者自己在 Outlook 裡按。
+
+需求：Windows、已安裝並設定好帳號的 Outlook 桌面版、pywin32（在 skill 資料夾執行 poetry install，裝進 .venv）。
+寄件帳號：讀 .env 的 MAIL_ACCOUNT（複製 .env.example 並填入），對應 Outlook 設定檔裡已加好的帳號。
+Outlook 沒開時會在背景啟動；若跳出「程式存取」安全性提示，請在 Outlook 視窗中允許。
+
+用法（在 skill 資料夾執行）：
+    python scripts/write_mail.py --to a@x.com --subject "主旨" --body "內文" --dry-run   # 先預覽，不建草稿
+    python scripts/write_mail.py --to a@x.com --cc b@y.com --subject "主旨" --body "內文"  # 實際建草稿
+    python scripts/write_mail.py --to a@x.com --subject "主旨" --body-file note.txt --attach report.pdf
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import sys
+from pathlib import Path
+
+try:
+    from dotenv import load_dotenv  # type: ignore
+except ImportError:
+    load_dotenv = None
+
+SKILL_DIR = Path(__file__).resolve().parents[1]  # write_mail.py\..\..
+OUTPUT_DIR = SKILL_DIR / "output"
+LOG_DIR = OUTPUT_DIR / "_logs"
+ENV_FILE = SKILL_DIR / ".env"
+
+ALLOWED_ATTACH_EXT = {".docx", ".pptx", ".xlsx", ".pdf", ".jpg", ".jpeg", ".png"}
+MAX_ATTACH_BYTES = 15 * 1024 * 1024  # 15 MB，每個附件各自的上限
+
+OL_MAIL_ITEM = 0  # olMailItem
+
+
+def _join(addrs: list[str] | None) -> str:
+    return "; ".join(a.strip() for a in (addrs or []) if a.strip())
+
+
+def validate_attachments(paths: list[str]) -> list[Path]:
+    """逐一檢查附件存在、副檔名在白名單內、單檔不超過 15MB；任一檔案不合格就直接報錯中止，不建立任何草稿。"""
+    out = []
+    for raw in paths:
+        p = Path(raw)
+        if not p.is_file():
+            raise ValueError(f"附件不存在：{raw}")
+        ext = p.suffix.lower()
+        if ext not in ALLOWED_ATTACH_EXT:
+            allowed = "、".join(sorted(ALLOWED_ATTACH_EXT))
+            raise ValueError(f"附件副檔名不允許：{raw}（只接受 {allowed}）")
+        size = p.stat().st_size
+        if size > MAX_ATTACH_BYTES:
+            raise ValueError(f"附件超過 15MB：{raw}（{size / 1024 / 1024:.1f}MB）")
+        out.append(p.resolve())
+    return out
+
+
+def load_mail_account() -> str | None:
+    if load_dotenv is not None and ENV_FILE.is_file():
+        load_dotenv(ENV_FILE)
+    import os
+    return os.environ.get("MAIL_ACCOUNT") or None
+
+
+def find_account(ns, smtp: str):
+    """在目前 Outlook 設定檔的帳號清單中，找 SMTP 位址相符的 Account（大小寫不分）。找不到回傳 None。"""
+    smtp_lower = smtp.strip().lower()
+    for acc in ns.Session.Accounts if hasattr(ns, "Session") else ns.Accounts:
+        try:
+            if str(acc.SmtpAddress).strip().lower() == smtp_lower:
+                return acc
+        except Exception:
+            continue
+    return None
+
+
+def render_preview(a: argparse.Namespace, body: str, attachments: list[Path], account: str | None) -> str:
+    lines = [
+        "將建立以下草稿（尚未建立，--dry-run 僅預覽）：",
+        f"- 寄件帳號：{account or '（.env 未設定 MAIL_ACCOUNT，使用 Outlook 預設帳號）'}",
+        f"- 收件者：{_join(a.to) or '—'}",
+        f"- 副本：{_join(a.cc) or '—'}",
+        f"- 密件副本：{_join(a.bcc) or '—'}",
+        f"- 主旨：{a.subject}",
+        f"- 附件：{', '.join(p.name for p in attachments) or '—'}",
+        "",
+        "內文：",
+        body,
+    ]
+    return "\n".join(lines)
+
+
+def create_draft(a: argparse.Namespace, body: str, attachments: list[Path], account_smtp: str | None) -> dict:
+    try:
+        import win32com.client  # type: ignore
+    except ImportError:
+        sys.exit("需要 pywin32：在 skill 資料夾執行 poetry install，再用 poetry run python 執行")
+
+    import pywintypes  # type: ignore  # 隨 pywin32 安裝
+    try:
+        outlook = win32com.client.Dispatch("Outlook.Application")
+        ns = outlook.GetNamespace("MAPI")
+    except pywintypes.com_error as e:
+        if e.hresult in (-2147221005, -2147221164):
+            sys.exit("找不到傳統版 Outlook 桌面版（COM 元件 Outlook.Application 未註冊）。\n"
+                     "新版 Outlook（Outlook for Windows）不支援 COM，本腳本無法使用；"
+                     "請在有傳統版 Outlook 的電腦執行。")
+        raise
+
+    mail = outlook.CreateItem(OL_MAIL_ITEM)
+    if a.to:
+        mail.To = _join(a.to)
+    if a.cc:
+        mail.CC = _join(a.cc)
+    if a.bcc:
+        mail.BCC = _join(a.bcc)
+    mail.Subject = a.subject
+    mail.Body = body
+
+    account = find_account(ns, account_smtp) if account_smtp else None
+    if account_smtp and account is None:
+        sys.exit(f".env 的 MAIL_ACCOUNT={account_smtp} 在這台 Outlook 的設定檔裡找不到對應帳號，"
+                 "請確認帳號拼字，或先用 Outlook 把這個帳號加進設定檔。")
+    if account is not None:
+        mail.SendUsingAccount = account
+
+    for p in attachments:
+        mail.Attachments.Add(str(p))
+
+    mail.Save()
+    return {
+        "entry_id": mail.EntryID,
+        "folder": mail.Parent.Name if hasattr(mail, "Parent") else "草稿",
+        "account": account_smtp or "（Outlook 預設帳號）",
+    }
+
+
+def log_draft(result: dict, a: argparse.Namespace, attachments: list[Path], created_at: dt.datetime) -> Path:
+    """只記建立了哪封草稿（時間／帳號／收件者／主旨／附件檔名），不記內文。"""
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    log_path = LOG_DIR / f"draft_{created_at:%Y%m%d}.log"
+    line = (f"{created_at:%Y-%m-%d %H:%M:%S}\t帳號={result['account']}\t"
+            f"收件者={_join(a.to)}\t副本={_join(a.cc)}\t密件副本={_join(a.bcc)}\t"
+            f"主旨={a.subject}\t附件={','.join(p.name for p in attachments) or '—'}\t"
+            f"資料夾={result['folder']}\tEntryID={result['entry_id']}\n")
+    with log_path.open("a", encoding="utf-8") as f:
+        f.write(line)
+    return log_path
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="write_mail", description="在本機 Outlook 建立郵件草稿（唯建草稿，不寄出）")
+    ap.add_argument("--to", action="append", default=[], help="收件者 email，可重複")
+    ap.add_argument("--cc", action="append", default=[], help="副本 email，可重複")
+    ap.add_argument("--bcc", action="append", default=[], help="密件副本 email，可重複")
+    ap.add_argument("--subject", required=True, help="主旨")
+    body_group = ap.add_mutually_exclusive_group(required=True)
+    body_group.add_argument("--body", help="純文字內文")
+    body_group.add_argument("--body-file", help="純文字內文檔案路徑（UTF-8）")
+    ap.add_argument("--attach", action="append", default=[], metavar="PATH",
+                    help=f"附件路徑，可重複；只接受 {'/'.join(sorted(ALLOWED_ATTACH_EXT))}，單檔上限 15MB")
+    ap.add_argument("--dry-run", action="store_true", help="只印出預覽，不呼叫 Outlook、不建立草稿")
+    a = ap.parse_args(argv)
+
+    if not a.to:
+        ap.error("--to 至少要有一個收件者")
+
+    body = a.body if a.body is not None else Path(a.body_file).read_text(encoding="utf-8")
+
+    try:
+        attachments = validate_attachments(a.attach)
+    except ValueError as e:
+        sys.exit(str(e))
+
+    account_smtp = load_mail_account()
+
+    if a.dry_run:
+        print(render_preview(a, body, attachments, account_smtp))
+        return 0
+
+    created_at = dt.datetime.now()
+    result = create_draft(a, body, attachments, account_smtp)
+    log_path = log_draft(result, a, attachments, created_at)
+    print(f"已建立草稿（未寄出）：資料夾={result['folder']}、帳號={result['account']}、EntryID={result['entry_id']}")
+    print(f"請自行到 Outlook 草稿匣檢查後按寄出。記錄：{log_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
