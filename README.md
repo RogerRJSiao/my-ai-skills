@@ -24,17 +24,13 @@ Python 套件 [`mcp-server/`](./mcp-server/)，不會被打包進 `.skill`。評
 `engine/`，server 依 `skill.toml` 的 `engine_path` 載入。
 
 Skill 只要在資料夾放一份 `skill.toml`（宣告 domain、檔案格式、評分 engine 與 `engine_path`），
-對應 domain 的 server 就會自動提供它，不必改 server 程式。
+對應 domain 的 server 就會自動提供它，不必改 server 程式。另有「純 script、無 engine」的 server：
+不走 domain/`skill.toml` 自動掛載，而是整個 skill 的腳本直接包成固定的 tools。
 
-| Server | Domain | Tools | 目前的 skills |
-|---|---|---|---|
-| `kd-grading-internal` | 內訓 | `gi_list_skills`、`gi_get_rubric`、`gi_list_submissions`、`gi_inspect_submission`、`gi_grade_submission`、`gi_write_results` | 04-excel-grading（05-word-grading、06-ppt-grading 規劃中，資料夾已建立尚無內容） |
-
-還有一種「純 script、無 engine」的 server：不走 domain/`skill.toml` 自動掛載，而是整個 skill 的腳本直接包成固定的 tools。
-
-| Server | 模式 | Tools | 對應 skill |
-|---|---|---|---|
-| `kd-mail-read` | 純 script | `mail_run_daily`、`mail_run_weekly` | 10-mail-read |
+| Server | 模式 | Domain | Tools | 目前的 skills |
+|---|---|---|---|---|
+| `kd-grading-internal` | domain-based | 內訓 | `gi_list_skills`、`gi_get_rubric`、`gi_list_submissions`、`gi_inspect_submission`、`gi_grade_submission`、`gi_write_results` | 04-excel-grading（05-word-grading、06-ppt-grading 規劃中，資料夾已建立尚無內容） |
+| `kd-mail-read` | 純 script | — | `mail_run_daily`、`mail_run_weekly` | 10-mail-read |
 
 在本 repo 用 Claude Code 開發時，根目錄的 `.mcp.json` 會自動載入 `kd-grading-internal`、`kd-mail-read`。
 兩種模式的差異、安裝與使用方式見 [`mcp-server/README.md`](./mcp-server/README.md)。

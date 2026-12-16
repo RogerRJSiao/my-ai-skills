@@ -1,50 +1,43 @@
 # kd-mcp — my-ai-skills 的 MCP Servers
 
-把 `skills/` 裡需要「確定性執行」的部分（讀檔、計分、寫結果檔）包成 MCP tools，
-讓 Claude Code / Claude Desktop 等 MCP 客戶端直接呼叫，不必每次讓模型重新推導
-解析與計分邏輯。
+把 `skills/` 裡需要「確定性執行」的部分（讀檔、計分、寫結果檔、跑既有腳本）包成 MCP tools，讓 Claude Code / Claude Desktop 等 MCP 客戶端直接呼叫，不必每次讓模型重新推導解析與計分邏輯，或手動在終端機跑腳本。
+
+**內容導覽：** [1. Servers 與快速啟用](#1-servers-與快速啟用) ·
+[2. Tools 清單](#2-tools-清單依-server-分類) ·
+[3. 開發環境建立](#3-開發環境建立git-clone-後) ·
+[進階內容](#進階內容維護者擴充時參考)
+
+## 1. Servers 與快速啟用
 
 一個套件裡有多個 server，依 **domain** 區分，各自部署到不同主機：
 
 | Server | Domain | Tool 前綴 | 預設 port | 部署主機 | 目前的 skills |
 |---|---|---|---|---|---|
-| `kd-grading-internal` | `training_internal`（內訓） | `gi_` | 8101 | 主機 A | 04-excel-grading（05-word-grading、06-ppt-grading 規劃中） |
+| `kd-grading-internal` | `training_internal`（內訓） | `gi_` | 8101 | 主機 A | 04-excel-grading |
 | `kd-mail-read` | — | `mail_` | 8103 | 本機限定（需連本機 Outlook） | 10-mail-read |
 
-## 安裝
+**在本 repo 用 Claude Code 開發時：** 根目錄的 `.mcp.json` 已經設定好這兩個 server，開啟這個
+repo 就會自動載入，不需要手動啟動。兩者都指向 `mcp-server/.venv/Scripts/python.exe`（Windows
+路徑；macOS/Linux 改成 `.venv/bin/python`）。
+
+**手動啟動單一 server**（例如要用 streamable-http，或在其他專案／主機上跑）：
 
 ```bash
-cd mcp-server
-python -m venv .venv
-.venv/Scripts/python -m pip install -e ".[office]"   # macOS/Linux：.venv/bin/python
-```
-
-需求：Python ≥ 3.11、`mcp` 2.x。
-
-Extras 對應評分 engine 需要的套件：
-
-| Extra | 內容 |
-|---|---|
-| `office` | `openpyxl`（`xlsx_s06` engine 需要） |
-
-如果沒裝某個 engine 需要的 extra，server 仍會啟動，但 `*_list_skills` 會把該 skill 標成 `engine_available: false`。
-
-## 啟動
-
-```bash
-python -m kd_mcp.servers.grading_internal                     # stdio（給 Claude Code / Desktop）
+# stdio（給 Claude Code / Desktop）
+python -m kd_mcp.servers.grading_internal
+# streamable-http：http://127.0.0.1:8101/mcp；放在 IIS 後面時加 --allowed-host <網站主機名稱>
 python -m kd_mcp.servers.grading_internal --transport streamable-http --port 8101
-#   → http://127.0.0.1:8101/mcp；放在 IIS 後面時加 --allowed-host <網站主機名稱>
-kd-grading-internal --help                                    # 安裝後的 entry point，參數相同
+# 安裝後的 entry point，參數相同
+kd-grading-internal --help
 ```
 
-在本 repo 開發時，根目錄的 `.mcp.json` 會讓 Claude Code 自動載入 `kd-grading-internal`。
-它指向 `mcp-server/.venv/Scripts/python.exe`，這是 Windows 路徑；macOS/Linux 請改成 `.venv/bin/python`。
+`kd-mail-read` 只能在裝了傳統版 Outlook 的本機執行，沒有雲端／HTTP 部署的情境。
 
+## 2. Tools 清單
 
-## Tools（grading toolkit，以 `gi_` 為例）
+### kd-grading-internal（`gi_` 前綴）
 
-所有 server 共用同一組 tools，只有前綴不同。每個 tool 都要帶 `skill` 參數。
+所有 grading server 共用同一組 tools，只有前綴不同。每個 tool 都要帶 `skill` 參數。
 傳入不屬於該 server domain 的 skill 會被拒絕。
 
 | Tool | 用途 | 會寫檔？ |
@@ -56,7 +49,7 @@ kd-grading-internal --help                                    # 安裝後的 ent
 | `gi_grade_submission` | 計分：各小項得分＋評閱結果說明、`needs_review`、`warnings`、`draft_summary` | 否 |
 | `gi_write_results` | 批改並寫入『單科評分結果』活頁簿（由 skill 的 `engine/results.py` 寫入）；帶 `batch` 且梯次資料夾存在時存到 `<課程代碼>_<梯次>/03_results/`，否則存到 output，可追加到既有結果檔；`meta_sources` 標示課程代碼／實作項目的來源 | 是 |
 
-建議流程：
+操作建議流程：
 
 1. `gi_list_skills`、`gi_list_submissions`（04 請指向梯次的 `02_work/Excel/`，例如 `S06_202609/02_work/Excel`）。
 2. 每個檔案呼叫 `gi_grade_submission`。
@@ -67,27 +60,13 @@ kd-grading-internal --help                                    # 安裝後的 ent
 建立梯次、複製到 02_work、三科彙總沒有對應的 tool，請在終端機執行 skill 的
 `scripts/`（`init_batch.py`、`check_batch.py`、`copy_to_work.py`、`build_all_report.py`）。
 
-### 04-excel-grading（engine `xlsx_s06`）計分重點
+**04-excel-grading（engine `xlsx_s06`）計分重點：** 評分規則（連坐規則、needs_review 清單、
+SUMIFS 分數加總）見 `skills/04-excel-grading/SKILL.md`——這個 skill 觸發時本來就會載入給
+AI，不在這裡重複。以下是 `SKILL.md` 沒提到、純 tool API 層級的行為：
 
-- **規則來源：** 標準是評閱標準 `S06_excel_scoring_criteria_v<最大版本>.xlsx`；
-  engine 依照據此整理的 `skills/04-excel-grading/references/scoring_checks.md` 計分。
-  三者不一致時以 xlsx 為準，修改 md 與 engine。包含這些「連坐」規則：
-  - 沒有以【薪資】A1:J13 為來源的樞紐表（可放在其他活頁，排除【考題】範例）→ 1.x 全部 0 分。
-  - 原始資料被改（車輛銷售 A2:A6 與 A2:E2、武將能力 A2:A7 與 A2:E2）→ 3.x／4.x 全部 0 分。
-  - 圖表非動態或類型不對（3.x 只限長條圖／直條圖／直方圖，4.x 只限雷達圖）→ 3.x／4.x 全部 0 分。
-- **不自動給分、改標 `needs_review` 的情況：**
-  - 樞紐表來源解析不出是哪個活頁與範圍（1.x）。
-  - 樞紐輸出區找不到數值格，無法判讀格式（1.4）。
-  - 凍結窗格設在 B3／A3／B1／A1 以外的位置（2.1）。
-  - 檔案沒有計算結果，又沒有個人平均由大到小的排序條件（2.4）。
-  - 沒有提供題目檔，無法檢查原始資料（3.1、4.1）。
-  - 圖表用「資料表(Data Table)」而不是資料標籤（3.4）。
-  - 雷達圖 `radarStyle=marker` 但未指定標記符號（4.3）。
-  - 【車輛銷售】只有直方圖等新式圖表（chartEx），程式無法判讀（3.x）。
-- **`分數加總` 用 `SUMIFS(工號, 姓名)`：** 已知案例中有兩位學生共用工號 242000，只靠姓名或只靠工號都可能加錯人。
-- **寫檔保護：** 不覆寫既有輸出（除非 `overwrite=true`）。同一學生已在結果檔時預設報錯，可用 `on_duplicate="replace"` 取代舊資料。
+- **寫檔保護：** `gi_write_results` 不覆寫既有輸出（除非 `overwrite=true`）。同一學生已在結果檔時預設報錯，可用 `on_duplicate="replace"` 取代舊資料。
 
-## Tools（mail_read toolkit，`mail_` 前綴）
+### kd-mail-read（`mail_` 前綴）
 
 跟 grading toolkit 不同：`10-mail-read` 沒有 engine，這組 tool 只是在它自己的 `.venv`
 裡用子行程跑它既有的腳本（`core/skill_runner.py`），不接受任意 `read_mail.py` 參數。
@@ -98,9 +77,32 @@ kd-grading-internal --help                                    # 安裝後的 ent
 | `mail_run_weekly` | 同上，跑 `jobs/weekly.json` | 是（同上） |
 
 兩者都回傳 `{"config", "exit_code"（= `failed_jobs`，0 代表全部成功）, "log_path", "output_tail"}`。
-只能在裝了傳統版 Outlook 的本機執行；沒有雲端／HTTP 部署的情境。
 
-## 設定與安全
+## 3. 開發環境建立（git clone 之後）
+
+```bash
+cd mcp-server
+python -m venv .venv
+.venv/Scripts/python -m pip install -e ".[office]"   # macOS/Linux：.venv/bin/python
+```
+
+需求：Python ≥ 3.11、`mcp` 2.x。
+
+`[office]` 是一個 **extra（選用依賴組）**：預設安裝只裝 server 本身必要的 `mcp` 套件，
+各評分 engine 專用的套件要另外選裝：
+
+| Extra | 內容 |
+|---|---|
+| `office` | `openpyxl`（`xlsx_s06` engine 需要） |
+
+如果沒裝某個 engine 需要的 extra，server 仍會啟動，但 `*_list_skills` 會把該 skill 標成
+`engine_available: false`。
+
+---
+
+## 進階內容
+
+### 設定與安全
 
 | 環境變數 | CLI 參數 | 說明 | 預設 |
 |---|---|---|---|
@@ -116,7 +118,7 @@ kd-grading-internal --help                                    # 安裝後的 ent
 - **稽核 log：** 每次 tool 呼叫記一行 JSON（時間、server、tool、user、狀態、耗時）。只記檔名，不記內容、簡述或 overrides。
 - **HTTP 模式：** 只綁 127.0.0.1，並只接受白名單內的 Host 標頭。目前**沒有使用者驗證**，見 Roadmap。
 
-## 架構
+### 架構
 
 ```
 mcp-server/
@@ -147,6 +149,14 @@ mcp-server/
 
 相依方向：`servers → toolkits → core`、`runtime → core`。`core/` 不 import `mcp`。
 
+依 server 對照專屬與共用檔案：
+
+| 分類 | 檔案 |
+|---|---|
+| `kd-grading-internal` 專屬 | `core/registry.py`、`core/grading/`、`toolkits/grading.py`、`servers/grading_internal/` |
+| `kd-mail-read` 專屬 | `core/skill_runner.py`、`toolkits/mail_read.py`、`servers/mail_read/` |
+| 兩者共用 | `core/config.py`、`core/security.py`、`core/logging.py`、`runtime/` |
+
 ### skill.toml
 
 每個要給 MCP 用的 skill，在資料夾根目錄放一個 `skill.toml`。沒有 `skill.toml` 的 skill 會被略過。
@@ -171,7 +181,9 @@ question = "assets/..."
 result_template = "assets/..."
 ```
 
-### 新增一個評分 skill（例如 05-word-grading）
+### 擴充指南（新增 skill／新增 server）
+
+#### 新增一個評分 skill（例如 05-word-grading）
 
 1. 在 `skills/05-word-grading/` 寫好 `SKILL.md` 和 assets，再加一份 `skill.toml`（`domain`、`format = "docx"`、`engine`、`engine_path`）。
 2. 在 skill 資料夾新增 `engine/` 套件，並在 `skill.toml` 設 `engine_path = "engine"`：
@@ -183,12 +195,12 @@ result_template = "assets/..."
 
 只要 domain 已經有對應的 server，就**不用改任何 server 或 toolkit 程式**。
 
-### 新增一個 server（新 domain）
+#### 新增一個 server（新 domain）
 
 複製 `servers/grading_internal/`，改 `NAME`、`DOMAIN`、`PREFIX`、`DEFAULT_PORT`，
 並在 `pyproject.toml` 加 entry point。
 
-### 新增一個「純 script、無 engine」的 skill（例如 10-mail-read）
+#### 新增一個「純 script、無 engine」的 skill（例如 10-mail-read）
 
 這種 skill 沒有 grading 那種可以在 MCP server 行程內直接呼叫的 Engine，只有
 `scripts/`，而且往往需要該 skill 自己 `.venv` 裡的套件（例如 `pywin32`）才能跑，
@@ -206,7 +218,29 @@ result_template = "assets/..."
 `core/security.py`（PathPolicy 任意路徑讀寫）——只固定呼叫該 skill 已知的腳本與設定檔，
 不開放任意路徑參數。
 
-## Roadmap（尚未實作）
+### 未來方向 (尚未實作)：多節點 Workflow 架構
+
+尚未實作，先記錄設計方向。目標：把電郵收集整理、文案產出、Teams 訊息建立、節點狀態檢查
+這類可重複使用的工作，各自做成一個節點，供不同流程組合引用。
+
+#### 三種專案架構的選擇
+
+| 架構 | 做法 | 取捨 |
+|---|---|---|
+| ① 各自 venv | 每個節點是一個 skill，依賴重的（`pywin32`、Graph SDK）用自己的 `.venv`，比照 `10-mail-read` 走 `skill_runner.py` 開子行程 | 依賴互相隔離，不怕衝突；但每次呼叫要開子行程，節點間資料只能靠 JSON／檔案傳遞 |
+| ② 共用一個 venv | 所有節點都是 `mcp-server` 自己 venv 裡的函式 | 呼叫快、可直接傳物件；但節點一多，依賴集合會像 04-excel-grading 那樣擠在一起，版本衝突風險上升 |
+| ③（建議）① + 共用節點協定 | 節點照①各自是 skill，依賴重的獨立 venv、輕量的 in-process；統一一套 JSON in/out 的「節點協定」 | 兼顧隔離與開發彈性，延續現有 grading／mail_read 並存的模式，不用重寫架構 |
+
+#### 兩種 workflow 建置方式
+
+| 情境 | 適用時機 | 建置方式 |
+|---|---|---|
+| A. 固定排程 | 流程順序固定，不需要 Claude 臨場判斷（例如每天收信→整理→發 Teams） | 新增 `workflows/<name>/workflow.json`（列出步驟：哪個 skill、哪支腳本、什麼參數）＋通用的 `run_workflow.py`，依序呼叫 `skill_runner.run_script()`。比照 `10-mail-read/jobs/daily.json` 的模式，只是從「單一 skill 內的多個 job」升級成「跨 skill 的多個步驟」 |
+| B. 對話觸發 | 使用者直接說「跑一次每日摘要」，或需要 Claude 臨場決定下一步 | 比照 `mail_read` 新增 `toolkits/workflow.py` ＋ `servers/workflow/`，把 `workflow.json` 包成一個 MCP tool（例如 `wf_run_daily_digest`），內部呼叫情境 A 的 `run_workflow.py` |
+
+兩者可以並存：A 是流程定義＋執行引擎，B 只是在外面包一層 MCP tool。
+
+### Roadmap（尚未實作）
 
 | 模組 | 用途 | 何時做 |
 |---|---|---|
