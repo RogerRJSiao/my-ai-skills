@@ -29,7 +29,6 @@ Skill 只要在資料夾放一份 `skill.toml`（宣告 domain、檔案格式、
 | Server | Domain | Tools | 目前的 skills |
 |---|---|---|---|
 | `kd-grading-internal` | 內訓 | `gi_list_skills`、`gi_get_rubric`、`gi_list_submissions`、`gi_inspect_submission`、`gi_grade_submission`、`gi_write_results` | 04-excel-grading（05-word-grading、06-ppt-grading 規劃中，資料夾已建立尚無內容） |
-| `kd-grading-external` | 外訓 | `ge_*`（同上） | （07-powerbi-grading 規劃中） |
 
 還有一種「純 script、無 engine」的 server：不走 domain/`skill.toml` 自動掛載，而是整個 skill 的腳本直接包成固定的 tools。
 

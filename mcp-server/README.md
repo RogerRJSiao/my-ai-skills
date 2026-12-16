@@ -9,7 +9,6 @@
 | Server | Domain | Tool 前綴 | 預設 port | 部署主機 | 目前的 skills |
 |---|---|---|---|---|---|
 | `kd-grading-internal` | `training_internal`（內訓） | `gi_` | 8101 | 主機 A | 04-excel-grading（05-word-grading、06-ppt-grading 規劃中） |
-| `kd-grading-external` | `training_external`（外訓） | `ge_` | 8102 | 主機 B | （07-powerbi-grading 規劃中） |
 | `kd-mail-read` | — | `mail_` | 8103 | 本機限定（需連本機 Outlook） | 10-mail-read |
 
 ## 安裝
@@ -143,7 +142,6 @@ mcp-server/
 │  │  └─ mail_read.py              #   register(mcp, *, prefix, skill_dir, ...)（包 skill_runner）
 │  └─ servers/                     # ④ 實際啟動的 server
 │     ├─ grading_internal/         #   kd-grading-internal（內訓）→ 主機 A
-│     ├─ grading_external/         #   kd-grading-external（外訓）→ 主機 B
 │     └─ mail_read/                #   kd-mail-read（讀信排程）→ 本機限定
 ```
 
