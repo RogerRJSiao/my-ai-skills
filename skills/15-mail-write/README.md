@@ -1,0 +1,75 @@
+# 15-mail-write
+
+在公司 Outlook 建立郵件草稿（唯建草稿，不寄出）。1 字頭（10–19）的 skill 都是電郵處理；
+讀信請用 [10-mail-read](../10-mail-read)，本 skill 只負責建草稿。
+
+## 需求
+
+- Windows + **傳統版** Outlook 桌面版（已設定帳號）；新版 Outlook（Outlook for Windows）不支援 COM，腳本無法使用
+- Python 3.11 以上、[Poetry](https://python-poetry.org/docs/) 2.x
+
+## 環境建置
+
+本 skill 用 Poetry 管理虛擬環境，依賴（`pywin32`、`python-dotenv`）記在 `pyproject.toml`，確切版本鎖在 `poetry.lock`。
+`poetry.toml` 設定 `virtualenvs.in-project = true`，虛擬環境建在本資料夾的 `.venv`（不進版控）。
+
+```powershell
+cd skills/15-mail-write
+poetry install                 # 依 poetry.lock 建立 .venv 並安裝
+poetry env info --path         # 確認指向 ...\skills\15-mail-write\.venv
+```
+
+複製 `.env.example` 成 `.env`，填入要用來寄信的 Outlook 帳號（`.env` 已被根目錄 `.gitignore` 排除，不進版控）：
+
+```
+MAIL_ACCOUNT=you@example.com
+```
+
+## 用法
+
+```powershell
+cd skills/15-mail-write
+
+# 先預覽，不建草稿
+poetry run python scripts/write_mail.py --to a@x.com --subject "主旨" --body "內文" --dry-run
+
+# 確認無誤後，真的建立草稿
+poetry run python scripts/write_mail.py --to a@x.com --cc b@y.com --subject "主旨" --body "內文"
+
+# 內文讀檔、附件（只接受 docx/pptx/xlsx/pdf/jpg/png，單檔 15MB 內）
+poetry run python scripts/write_mail.py --to a@x.com --subject "主旨" --body-file note.txt --attach report.pdf --attach chart.png
+```
+
+| 參數 | 說明 | 預設 |
+|---|---|---|
+| `--to` | 收件者 email，可重複，至少一個 | — |
+| `--cc` / `--bcc` | 副本／密件副本 email，可重複 | 無 |
+| `--subject` | 主旨 | — |
+| `--body` / `--body-file` | 純文字內文（擇一） | — |
+| `--attach` | 附件路徑，可重複；副檔名限 `.docx .pptx .xlsx .pdf .jpg .jpeg .png`，單檔上限 15MB | 無附件 |
+| `--dry-run` | 只印出預覽，不呼叫 Outlook | 否 |
+
+## 安全設計
+
+- **只建草稿，絕不寄出**：腳本只呼叫 `Mail.Save()`，完全不呼叫 `Mail.Send()`；寄出一律由使用者自己到 Outlook 按。
+- **附件白名單＋大小上限**：只接受 `docx / pptx / xlsx / pdf / jpg / png`，單檔不得超過 15MB；不符合就直接報錯、不建立任何草稿。
+- **寄件帳號防呆**：`.env` 設定的 `MAIL_ACCOUNT` 在這台 Outlook 設定檔裡找不到對應帳號時直接報錯中止，不會用錯帳號建草稿。
+- **不留內文紀錄**：`output/_logs/draft_yyyymmdd.log` 只記時間、帳號、收件者、主旨、附件檔名，不記內文；內文與收件者也不存進 Claude 的 memory。
+
+## 專案目錄架構
+
+```
+15-mail-write/
+├─ SKILL.md
+├─ README.md
+├─ pyproject.toml           ← Poetry 專案設定（依賴：pywin32、python-dotenv）
+├─ poetry.lock              ← 鎖定的確切版本
+├─ poetry.toml              ← 虛擬環境建在本資料夾的 .venv
+├─ .venv/                   ← 虛擬環境（poetry install 產生，不進版控）
+├─ .env.example             ← 複製成 .env，填入 MAIL_ACCOUNT
+├─ .env                     ← 實際設定（不進版控）
+├─ scripts/
+│   └─ write_mail.py        ← 建草稿（唯建草稿，不寄出）
+└─ output/
+    └─ _logs/                ← 建草稿紀錄：draft_yyyymmdd.log（不記內文，不進版控）
+```

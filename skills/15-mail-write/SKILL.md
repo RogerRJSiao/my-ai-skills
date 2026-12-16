@@ -1,0 +1,60 @@
+---
+name: mail-write
+description: 在使用者公司 Outlook 建立郵件草稿（唯建草稿，不寄出）。當使用者要「幫我寫一封信」「建一個草稿」「寫信給某某」時使用；寄出一律由使用者自己在 Outlook 裡按，本 skill 不呼叫 Send()。需要引用某封舊信內容時，先呼叫 10-mail-read 讀出來再放進新信內文；其他編號 10-19（1 字頭）的電郵 skill 子專案需要建草稿時也呼叫這個 skill。
+---
+
+# 建立 Outlook 郵件草稿（不寄出）
+
+## 能做 / 做不到
+
+| 能做 | 做不到 |
+|---|---|
+| 建立新郵件草稿：收件者／副本／密件副本、主旨、純文字內文、附件（限定副檔名與大小） | 寄出（本 skill 完全不呼叫 `Mail.Send()`） |
+| 存草稿用指定寄件帳號（`.env` 的 `MAIL_ACCOUNT`） | 回信／轉寄既有信件（保留原信串）——留給之後的 skill |
+| 先 `--dry-run` 預覽，確認無誤再真的建立 | HTML 排版內文 |
+
+## 用法
+
+```
+python scripts/write_mail.py --to a@x.com [--to b@y.com] [--cc ...] [--bcc ...]
+                              --subject "主旨" (--body "內文" | --body-file path.txt)
+                              [--attach path1] [--attach path2]
+                              [--dry-run]
+```
+
+本機執行時，`python` 一律用本 skill 的虛擬環境：`poetry run python scripts/...`（或 `.venv\Scripts\python.exe`）。
+沒有 `.venv` 時先執行 `poetry install`（見 README「環境建置」）。
+
+| 參數 | 說明 |
+|---|---|
+| `--to` / `--cc` / `--bcc` | 收件者 email，可重複；`--to` 至少一個 |
+| `--subject` | 主旨（必填） |
+| `--body` / `--body-file` | 純文字內文，擇一必填；`--body-file` 讀 UTF-8 檔案 |
+| `--attach` | 附件路徑，可重複；只接受 `.docx .pptx .xlsx .pdf .jpg .jpeg .png`，單檔上限 15MB，超過或副檔名不符會直接報錯、不建立任何草稿 |
+| `--dry-run` | 只印出將建立的內容（帳號／收件者／主旨／內文／附件），不呼叫 Outlook、不建草稿 |
+
+## 寄件帳號
+
+讀 skill 資料夾的 `.env`（複製 `.env.example`，已被根目錄 `.gitignore` 排除，不進版控）：
+
+```
+MAIL_ACCOUNT=you@example.com
+```
+
+對應 Outlook 設定檔裡已加好的帳號（依 SMTP 位址比對，大小寫不分）；`.env` 沒設定或找不到對應帳號時：
+- 沒設定 `MAIL_ACCOUNT`：用 Outlook 預設帳號建草稿。
+- 設定了但在這台 Outlook 的設定檔裡找不到：直接報錯中止，不建立草稿（避免寄錯帳號）。
+
+## 流程
+
+1. 整理收件者／副本／主旨／內文／附件，先加 `--dry-run` 印出完整預覽給使用者看。
+2. 使用者確認無誤後，去掉 `--dry-run` 真的建立草稿。
+3. 回覆使用者：草稿已建立在哪個資料夾、哪個帳號，請自行到 Outlook 檢查後按寄出——**不要宣稱「已經寄出」**。
+4. 要引用舊信內容（回覆對象的原文、附件清單等）時，先呼叫 `10-mail-read` 讀出來，再整理進這封新信的內文；不要重寫讀信邏輯。
+
+## 注意
+
+- 本 skill 任何情況下都不呼叫 `Mail.Send()`；如果使用者要求「直接寄出」，說明目前只能建草稿，請使用者自己到 Outlook 按寄送。
+- 附件白名單與 15MB 上限是寫死的安全限制，不要為了通過而繞過（例如改副檔名）。
+- 信件內容、收件者是使用者資料，不要存進 memory；`output/_logs/` 只記時間／帳號／收件者／主旨／附件檔名，不記內文。
+- Outlook 沒開時會在背景啟動；跳出程式存取提示時，請使用者自己在 Outlook 允許，不要代按。
