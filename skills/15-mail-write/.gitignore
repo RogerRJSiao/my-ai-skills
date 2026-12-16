@@ -1,0 +1,3 @@
+# 寫信產出（本機記錄，不進版控）
+output/*
+!output/.gitkeep
