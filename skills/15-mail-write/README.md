@@ -75,6 +75,21 @@ poetry run python scripts/draft_dx_promotion_v2.py --date 2026-12-25 `
 - 兩者都是 HTML 內文，預設收件者是固定的部門群組清單，可用 `--to`／`--cc` 覆蓋。
 - 兩者都只是 `write_mail.py` 的薄包裝，共用同一套建草稿／記錄／帳號邏輯，詳細參數見 `--help` 或 [SKILL.md](SKILL.md)。
 
+#### 定期跑：有新內容才建草稿
+
+不想每次都打一長串參數，可以改用 `jobs/` 設定檔 + `run_promotion_jobs.py`：編輯
+`jobs/dx_promotion_v1.json`／`dx_promotion_v2.json` 的 `params`（新一集的日期、影片標題、講者等），
+存檔後執行：
+
+```powershell
+poetry run python scripts/run_promotion_jobs.py              # 跑 jobs/ 下所有設定檔
+poetry run python scripts/run_promotion_jobs.py --dry-run     # 只預覽，不建草稿
+poetry run python scripts/run_promotion_jobs.py jobs/dx_promotion_v1.json   # 只跑指定的
+```
+
+`required` 列的必填欄位都有填才會建草稿；每次執行都會建立新草稿，不會比對上次內容。
+log 寫到 `output/_logs/promotion_jobs_yyyymmdd_hhMMss.log`。
+
 ## 安全設計
 
 - **只建草稿，絕不寄出**：腳本只呼叫 `Mail.Save()`，完全不呼叫 `Mail.Send()`；寄出一律由使用者自己到 Outlook 按。
@@ -97,10 +112,14 @@ poetry run python scripts/draft_dx_promotion_v2.py --date 2026-12-25 `
 ├─ scripts/
 │   ├─ write_mail.py                      ← 建草稿（唯建草稿，不寄出）
 │   ├─ draft_dx_promotion_v1.py            ← 數位開箱日通知（v1 HTML 表格／綠色主題）
-│   └─ draft_dx_promotion_v2.py            ← 數位開箱日通知（v2 HTML 深藍橫幅／色塊卡片）
+│   ├─ draft_dx_promotion_v2.py            ← 數位開箱日通知（v2 HTML 深藍橫幅／色塊卡片）
+│   └─ run_promotion_jobs.py               ← 跑 jobs/*.json 建草稿
+├─ jobs/                     ← 定期活動通知的設定檔（params 填這一集內容，見上方「定期跑」）
+│   ├─ dx_promotion_v1.json
+│   └─ dx_promotion_v2.json
 ├─ templates/                ← 電郵內文範本（.txt 純文字／.html 排版，{{...}} 佔位符）
 │   ├─ README.md
 │   └─ example_notice.txt
 └─ output/
-    └─ _logs/                ← 建草稿紀錄：draft_yyyymmdd.log（不記內文，不進版控）
+    └─ _logs/                ← 建草稿／job 執行紀錄（不記內文，不進版控）
 ```

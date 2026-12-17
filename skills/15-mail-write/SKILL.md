@@ -39,6 +39,19 @@ python scripts/draft_dx_promotion_v2.py --date 2026-12-25 --topic-intro "…" --
 - 兩者都可用 `--to`／`--cc` 覆蓋預設收件群組，`--subject` 覆蓋預設主旨；其餘參數見 `--help`。
 - 這兩個腳本是 `write_mail.py` 的薄包裝：實際建草稿／記錄／讀取 `.env` 帳號都呼叫 `write_mail.py` 裡的函式，不重複邏輯。
 
+#### 定期跑：用設定檔批次建草稿
+
+每次要發新一集時，不用自己組一長串參數：編輯 `jobs/dx_promotion_v1.json`／`v2.json` 的 `params`
+（date／topic_intro／video_title／speaker／speaker_bio／video_desc／tags），存檔後執行：
+
+```
+python scripts/run_promotion_jobs.py              # 跑 jobs/ 下所有設定檔
+python scripts/run_promotion_jobs.py --dry-run     # 只預覽，不建草稿
+```
+
+`required` 列的欄位都有填才真的呼叫 `draft_dx_promotion_v1.py`／`v2.py` 建草稿；每次執行都會建立
+新草稿，不會跟上次內容比對。同樣只建草稿，不寄出。
+
 本機執行時，`python` 一律用本 skill 的虛擬環境：`poetry run python scripts/...`（或 `.venv\Scripts\python.exe`）。
 沒有 `.venv` 時先執行 `poetry install`（見 README「環境建置」）。
 

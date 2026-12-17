@@ -1,0 +1,16 @@
+{
+  "_說明": "每次要發新一集「數位開箱日 Office Hour」(v2 深藍橫幅版) 公告時，把 params 改成新一集的內容，存檔，再執行 scripts/run_promotion_jobs.py。params 跟上次成功建過草稿的內容一樣就不會重複建立；required 列出的欄位沒填就略過，不會建草稿。其餘欄位（time/location/location-note/signup-url/resource-url/year/to/cc/bcc/subject/attach）留空即用預設值，要覆蓋才填。",
+  "enabled": true,
+  "script": "draft_dx_promotion_v2.py",
+  "required": ["date", "topic_intro", "video_title", "speaker", "speaker_bio", "video_desc", "tags"],
+  "params": {
+    "date": "2026-12-25",
+    "topic_intro": "這週將放映數位工具的影片，學習並認識 AI 工具學習新技術的方式。",
+    "video_title": "AI 如何改變我學習程式語言的方式",
+    "speaker": "高見龍",
+    "speaker_bio": "五倍學院共同創辦人、資深軟體工程師",
+    "video_desc": "【測試文件】對 AI 下了指令，結果卻和想像中差很多？與 AI 協作的問題往往不是 AI 太笨，而是它在努力「猜」你的想法，真正關鍵在於能不能把需求講清楚、拆解成它能理解的步驟，這堂課會帶你實際演練怎麼下指令、怎麼修正方向。",
+    "tags": "#VibeCoding #規格驅動開發 #SDD #AI協作 #提示詞",
+    "subject": "【測試文件】📢【數位開箱日 Office Hour】活動說明及報名連結 (2026/12/25)"
+  }
+}
