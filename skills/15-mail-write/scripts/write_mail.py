@@ -11,6 +11,7 @@ Outlook 沒開時會在背景啟動；若跳出「程式存取」安全性提示
     python scripts/write_mail.py --to a@x.com --subject "主旨" --body "內文" --dry-run   # 先預覽，不建草稿
     python scripts/write_mail.py --to a@x.com --cc b@y.com --subject "主旨" --body "內文"  # 實際建草稿
     python scripts/write_mail.py --to a@x.com --subject "主旨" --body-file note.txt --attach report.pdf
+    python scripts/write_mail.py --to a@x.com --subject "主旨" --html-body-file templates/範本.html  # HTML 內文（排版範本）
 """
 from __future__ import annotations
 
@@ -76,7 +77,7 @@ def find_account(ns, smtp: str):
     return None
 
 
-def render_preview(a: argparse.Namespace, body: str, attachments: list[Path], account: str | None) -> str:
+def render_preview(a: argparse.Namespace, body: str, is_html: bool, attachments: list[Path], account: str | None) -> str:
     lines = [
         "將建立以下草稿（尚未建立，--dry-run 僅預覽）：",
         f"- 寄件帳號：{account or '（.env 未設定 MAIL_ACCOUNT，使用 Outlook 預設帳號）'}",
@@ -86,13 +87,13 @@ def render_preview(a: argparse.Namespace, body: str, attachments: list[Path], ac
         f"- 主旨：{a.subject}",
         f"- 附件：{', '.join(p.name for p in attachments) or '—'}",
         "",
-        "內文：",
+        "內文（HTML 原始碼，Outlook 會依此排版顯示）：" if is_html else "內文：",
         body,
     ]
     return "\n".join(lines)
 
 
-def create_draft(a: argparse.Namespace, body: str, attachments: list[Path], account_smtp: str | None) -> dict:
+def create_draft(a: argparse.Namespace, body: str, is_html: bool, attachments: list[Path], account_smtp: str | None) -> dict:
     try:
         import win32com.client  # type: ignore
     except ImportError:
@@ -117,7 +118,10 @@ def create_draft(a: argparse.Namespace, body: str, attachments: list[Path], acco
     if a.bcc:
         mail.BCC = _join(a.bcc)
     mail.Subject = a.subject
-    mail.Body = body
+    if is_html:
+        mail.HTMLBody = body  # 設定 HTMLBody 時 Outlook 會自動把格式切成 olFormatHTML
+    else:
+        mail.Body = body
 
     account = find_account(ns, account_smtp) if account_smtp else None
     if account_smtp and account is None:
@@ -137,13 +141,14 @@ def create_draft(a: argparse.Namespace, body: str, attachments: list[Path], acco
     }
 
 
-def log_draft(result: dict, a: argparse.Namespace, attachments: list[Path], created_at: dt.datetime) -> Path:
-    """只記建立了哪封草稿（時間／帳號／收件者／主旨／附件檔名），不記內文。"""
+def log_draft(result: dict, a: argparse.Namespace, is_html: bool, attachments: list[Path], created_at: dt.datetime) -> Path:
+    """只記建立了哪封草稿（時間／帳號／收件者／主旨／附件檔名／內文格式），不記內文。"""
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     log_path = LOG_DIR / f"draft_{created_at:%Y%m%d}.log"
     line = (f"{created_at:%Y-%m-%d %H:%M:%S}\t帳號={result['account']}\t"
             f"收件者={_join(a.to)}\t副本={_join(a.cc)}\t密件副本={_join(a.bcc)}\t"
-            f"主旨={a.subject}\t附件={','.join(p.name for p in attachments) or '—'}\t"
+            f"主旨={a.subject}\t內文格式={'HTML' if is_html else '純文字'}\t"
+            f"附件={','.join(p.name for p in attachments) or '—'}\t"
             f"資料夾={result['folder']}\tEntryID={result['entry_id']}\n")
     with log_path.open("a", encoding="utf-8") as f:
         f.write(line)
@@ -159,6 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     body_group = ap.add_mutually_exclusive_group(required=True)
     body_group.add_argument("--body", help="純文字內文")
     body_group.add_argument("--body-file", help="純文字內文檔案路徑（UTF-8）")
+    body_group.add_argument("--html-body-file", help="HTML 內文檔案路徑（UTF-8），用於排版範本（見 templates/）")
     ap.add_argument("--attach", action="append", default=[], metavar="PATH",
                     help=f"附件路徑，可重複；只接受 {'/'.join(sorted(ALLOWED_ATTACH_EXT))}，單檔上限 15MB")
     ap.add_argument("--dry-run", action="store_true", help="只印出預覽，不呼叫 Outlook、不建立草稿")
@@ -167,7 +173,13 @@ def main(argv: list[str] | None = None) -> int:
     if not a.to:
         ap.error("--to 至少要有一個收件者")
 
-    body = a.body if a.body is not None else Path(a.body_file).read_text(encoding="utf-8")
+    is_html = a.html_body_file is not None
+    if is_html:
+        body = Path(a.html_body_file).read_text(encoding="utf-8")
+    elif a.body is not None:
+        body = a.body
+    else:
+        body = Path(a.body_file).read_text(encoding="utf-8")
 
     try:
         attachments = validate_attachments(a.attach)
@@ -177,12 +189,12 @@ def main(argv: list[str] | None = None) -> int:
     account_smtp = load_mail_account()
 
     if a.dry_run:
-        print(render_preview(a, body, attachments, account_smtp))
+        print(render_preview(a, body, is_html, attachments, account_smtp))
         return 0
 
     created_at = dt.datetime.now()
-    result = create_draft(a, body, attachments, account_smtp)
-    log_path = log_draft(result, a, attachments, created_at)
+    result = create_draft(a, body, is_html, attachments, account_smtp)
+    log_path = log_draft(result, a, is_html, attachments, created_at)
     print(f"已建立草稿（未寄出）：資料夾={result['folder']}、帳號={result['account']}、EntryID={result['entry_id']}")
     print(f"請自行到 Outlook 草稿匣檢查後按寄出。記錄：{log_path}")
     return 0

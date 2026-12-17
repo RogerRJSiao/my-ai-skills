@@ -9,15 +9,15 @@ description: 在使用者公司 Outlook 建立郵件草稿（唯建草稿，不�
 
 | 能做 | 做不到 |
 |---|---|
-| 建立新郵件草稿：收件者／副本／密件副本、主旨、純文字內文、附件（限定副檔名與大小） | 寄出（本 skill 完全不呼叫 `Mail.Send()`） |
+| 建立新郵件草稿：收件者／副本／密件副本、主旨、純文字或 HTML 內文、附件（限定副檔名與大小） | 寄出（本 skill 完全不呼叫 `Mail.Send()`） |
 | 存草稿用指定寄件帳號（`.env` 的 `MAIL_ACCOUNT`） | 回信／轉寄既有信件（保留原信串）——留給之後的 skill |
-| 先 `--dry-run` 預覽，確認無誤再真的建立 | HTML 排版內文 |
+| 先 `--dry-run` 預覽，確認無誤再真的建立 | — |
 
 ## 用法
 
 ```
 python scripts/write_mail.py --to a@x.com [--to b@y.com] [--cc ...] [--bcc ...]
-                              --subject "主旨" (--body "內文" | --body-file path.txt)
+                              --subject "主旨" (--body "內文" | --body-file path.txt | --html-body-file path.html)
                               [--attach path1] [--attach path2]
                               [--dry-run]
 ```
@@ -51,6 +51,7 @@ MAIL_ACCOUNT=you@example.com
 2. 使用者確認無誤後，去掉 `--dry-run` 真的建立草稿。
 3. 回覆使用者：草稿已建立在哪個資料夾、哪個帳號，請自行到 Outlook 檢查後按寄出——**不要宣稱「已經寄出」**。
 4. 要引用舊信內容（回覆對象的原文、附件清單等）時，先呼叫 `10-mail-read` 讀出來，再整理進這封新信的內文；不要重寫讀信邏輯。
+5. 有現成格式可套用時，先看 `templates/` 有沒有合適的範本：讀出內容、把所有 `{{...}}` 佔位符代換成實際文字後再使用；範本本身沒有程式邏輯，純文字檔。
 
 ## 注意
 

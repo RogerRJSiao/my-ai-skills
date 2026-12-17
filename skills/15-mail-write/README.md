@@ -38,6 +38,9 @@ poetry run python scripts/write_mail.py --to a@x.com --cc b@y.com --subject "主
 
 # 內文讀檔、附件（只接受 docx/pptx/xlsx/pdf/jpg/png，單檔 15MB 內）
 poetry run python scripts/write_mail.py --to a@x.com --subject "主旨" --body-file note.txt --attach report.pdf --attach chart.png
+
+# HTML 排版內文（例如套用 templates/ 下的範本）
+poetry run python scripts/write_mail.py --to a@x.com --subject "主旨" --html-body-file templates/範本.html
 ```
 
 | 參數 | 說明 | 預設 |
@@ -45,9 +48,13 @@ poetry run python scripts/write_mail.py --to a@x.com --subject "主旨" --body-f
 | `--to` | 收件者 email，可重複，至少一個 | — |
 | `--cc` / `--bcc` | 副本／密件副本 email，可重複 | 無 |
 | `--subject` | 主旨 | — |
-| `--body` / `--body-file` | 純文字內文（擇一） | — |
+| `--body` / `--body-file` / `--html-body-file` | 內文，三選一；前兩個是純文字，後者是 HTML（排版範本用） | — |
 | `--attach` | 附件路徑，可重複；副檔名限 `.docx .pptx .xlsx .pdf .jpg .jpeg .png`，單檔上限 15MB | 無附件 |
 | `--dry-run` | 只印出預覽，不呼叫 Outlook | 否 |
+
+## 電郵內文範本
+
+`templates/` 放常用信件的內文範本（純文字 `.txt` 或 HTML `.html`，`{{...}}` 佔位符），詳見 [templates/README.md](templates/README.md)。
 
 ## 安全設計
 
@@ -70,6 +77,9 @@ poetry run python scripts/write_mail.py --to a@x.com --subject "主旨" --body-f
 ├─ .env                     ← 實際設定（不進版控）
 ├─ scripts/
 │   └─ write_mail.py        ← 建草稿（唯建草稿，不寄出）
+├─ templates/                ← 電郵內文範本（.txt 純文字／.html 排版，{{...}} 佔位符）
+│   ├─ README.md
+│   └─ example_notice.txt
 └─ output/
     └─ _logs/                ← 建草稿紀錄：draft_yyyymmdd.log（不記內文，不進版控）
 ```

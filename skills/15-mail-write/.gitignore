@@ -1,3 +1,6 @@
 # 寫信產出（本機記錄，不進版控）
 output/*
 !output/.gitkeep
+
+# 原始 .msg 來源（可能含完整收件者名單等內部資訊）：只當場轉成範本用，不進版控
+templates/*.msg
