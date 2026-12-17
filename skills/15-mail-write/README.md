@@ -40,7 +40,7 @@ poetry run python scripts/write_mail.py --to a@x.com --cc b@y.com --subject "主
 poetry run python scripts/write_mail.py --to a@x.com --subject "主旨" --body-file note.txt --attach report.pdf --attach chart.png
 
 # HTML 排版內文（例如套用 templates/ 下的範本）
-poetry run python scripts/write_mail.py --to a@x.com --subject "主旨" --html-body-file templates/範本.html
+poetry run python scripts/write_mail.py --to a@x.com --subject "主旨" --html-body-file templates/temp_dx_promnotion_v2.html
 ```
 
 | 參數 | 說明 | 預設 |
@@ -55,6 +55,25 @@ poetry run python scripts/write_mail.py --to a@x.com --subject "主旨" --html-b
 ## 電郵內文範本
 
 `templates/` 放常用信件的內文範本（純文字 `.txt` 或 HTML `.html`，`{{...}}` 佔位符），詳見 [templates/README.md](templates/README.md)。
+
+### 數位開箱日 Office Hour 專用腳本
+
+這封定期活動通知已經固定成兩個專用腳本，不用每次重新拼內文，只填會變的欄位：
+
+```powershell
+poetry run python scripts/draft_dx_promotion_v1.py --date 2026-12-25 `
+    --topic-intro "這一集我們要……" --video-title "…" `
+    --speaker "…" --speaker-bio "…" --video-desc "…" --tags "#…" --dry-run
+
+poetry run python scripts/draft_dx_promotion_v2.py --date 2026-12-25 `
+    --topic-intro "這週將放映……" --video-title "…" `
+    --speaker "…" --speaker-bio "…" --video-desc "…" --tags "#…" --dry-run
+```
+
+- v1：HTML 表格／綠色主題，版面對應 2026/11/20 實際寄出的「📢【數位開箱日 Office Hour】…」那封信，含講者／tags（`templates/temp_dx_promnotion_v1.html`）。
+- v2：HTML 深藍橫幅／色塊卡片／圓角，版面完全採用「RE 測試電郵_數位開箱日報名通知 gemini HTML版本」那封信的設計，含講者／tags，文末含資源連結與年度（`templates/temp_dx_promnotion_v2.html`）。
+- 兩者都是 HTML 內文，預設收件者是固定的部門群組清單，可用 `--to`／`--cc` 覆蓋。
+- 兩者都只是 `write_mail.py` 的薄包裝，共用同一套建草稿／記錄／帳號邏輯，詳細參數見 `--help` 或 [SKILL.md](SKILL.md)。
 
 ## 安全設計
 
@@ -76,7 +95,9 @@ poetry run python scripts/write_mail.py --to a@x.com --subject "主旨" --html-b
 ├─ .env.example             ← 複製成 .env，填入 MAIL_ACCOUNT
 ├─ .env                     ← 實際設定（不進版控）
 ├─ scripts/
-│   └─ write_mail.py        ← 建草稿（唯建草稿，不寄出）
+│   ├─ write_mail.py                      ← 建草稿（唯建草稿，不寄出）
+│   ├─ draft_dx_promotion_v1.py            ← 數位開箱日通知（v1 HTML 表格／綠色主題）
+│   └─ draft_dx_promotion_v2.py            ← 數位開箱日通知（v2 HTML 深藍橫幅／色塊卡片）
 ├─ templates/                ← 電郵內文範本（.txt 純文字／.html 排版，{{...}} 佔位符）
 │   ├─ README.md
 │   └─ example_notice.txt

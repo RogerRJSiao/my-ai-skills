@@ -22,6 +22,23 @@ python scripts/write_mail.py --to a@x.com [--to b@y.com] [--cc ...] [--bcc ...]
                               [--dry-run]
 ```
 
+### 數位開箱日 Office Hour 專用腳本
+
+這封信是定期發送的活動通知（對應 `10-mail-read` 的 `kd01_info_dx_by_workshop` 類別），已經固定成兩個專用腳本，
+只需要填每次會變的欄位（日期、影片標題、講者等），收件者群組、主旨格式、信件骨架都是預設值：
+
+```
+python scripts/draft_dx_promotion_v1.py --date 2026-12-25 --topic-intro "…" --video-title "…" \
+       --speaker "…" --speaker-bio "…" --video-desc "…" --tags "#…" --dry-run
+python scripts/draft_dx_promotion_v2.py --date 2026-12-25 --topic-intro "…" --video-title "…" \
+       --speaker "…" --speaker-bio "…" --video-desc "…" --tags "#…" --dry-run
+```
+
+- v1：HTML 表格／綠色主題，版面對應 2026/11/20 實際寄出的「📢【數位開箱日 Office Hour】…」那封信，含講者／tags（`templates/temp_dx_promnotion_v1.html`）。
+- v2：HTML 深藍橫幅／色塊卡片／圓角，版面完全採用「RE 測試電郵_數位開箱日報名通知 gemini HTML版本」那封信的設計，含講者／tags，文末含資源連結與年度（`templates/temp_dx_promnotion_v2.html`）。
+- 兩者都可用 `--to`／`--cc` 覆蓋預設收件群組，`--subject` 覆蓋預設主旨；其餘參數見 `--help`。
+- 這兩個腳本是 `write_mail.py` 的薄包裝：實際建草稿／記錄／讀取 `.env` 帳號都呼叫 `write_mail.py` 裡的函式，不重複邏輯。
+
 本機執行時，`python` 一律用本 skill 的虛擬環境：`poetry run python scripts/...`（或 `.venv\Scripts\python.exe`）。
 沒有 `.venv` 時先執行 `poetry install`（見 README「環境建置」）。
 

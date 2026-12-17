@@ -133,6 +133,7 @@ def create_draft(a: argparse.Namespace, body: str, is_html: bool, attachments: l
     for p in attachments:
         mail.Attachments.Add(str(p))
 
+    mail.Recipients.ResolveAll()  # 把收件者名稱（含部門群組顯示名稱）解析成通訊錄項目，解析不到也不中止
     mail.Save()
     return {
         "entry_id": mail.EntryID,
@@ -153,6 +154,90 @@ def log_draft(result: dict, a: argparse.Namespace, is_html: bool, attachments: l
     with log_path.open("a", encoding="utf-8") as f:
         f.write(line)
     return log_path
+
+
+# ---- draft_dx_promotion_v1.py / draft_dx_promotion_v2.py 共用邏輯 ----
+# 兩個版本除了範本與內文欄位不同，收件者預設群組、date/time/location 等共用參數、
+# 以及「組 namespace → 驗證附件 → 讀帳號 → dry-run 或建草稿＋記錄＋印出結果」的流程完全相同。
+
+DX_PROMOTION_DEFAULT_TIME = "14:00 ~ 16:00"
+DX_PROMOTION_DEFAULT_LOCATION = "KD會議室"
+DX_PROMOTION_DEFAULT_LOCATION_NOTE = "依實際報名情形，再通知開課地點"
+DX_PROMOTION_DEFAULT_SIGNUP_URL = "https://forms.office.com/r/rJSZ4sALfi"
+DX_PROMOTION_DEFAULT_TO = [
+    "12.課別群組 董事長室 稽核室",
+    "13.課別群組 總公司 (營業 研發 管理 生產)",
+    "14.課別群組 台灣廠-員林",
+    "15.課別群組 台灣廠-雲林",
+    "1F.建豐群組",
+]
+DX_PROMOTION_DEFAULT_CC = ["10.協理以上管理者", "11.經副理管理者"]
+
+
+def dx_promotion_subject(date_obj: dt.date) -> str:
+    """對應 10-mail-read 的 kd01_info_dx_by_workshop 類別，固定的主旨格式。"""
+    return f"📢【數位開箱日 Office Hour】活動說明及報名連結 ({date_obj:%Y/%m/%d})"
+
+
+def parse_dx_promotion_date(ap: argparse.ArgumentParser, date_str: str) -> dt.date:
+    try:
+        return dt.date.fromisoformat(date_str)
+    except ValueError:
+        ap.error("--date 格式需為 yyyy-mm-dd，例如 2026-12-25")
+
+
+def add_dx_promotion_args(ap: argparse.ArgumentParser) -> None:
+    """加入 date/time/location/location-note/signup-url 這些共用活動參數。"""
+    ap.add_argument("--date", required=True, help="活動日期，yyyy-mm-dd（例如 2026-12-25）")
+    ap.add_argument("--time", default=DX_PROMOTION_DEFAULT_TIME, help=f"活動時間，預設「{DX_PROMOTION_DEFAULT_TIME}」")
+    ap.add_argument("--location", default=DX_PROMOTION_DEFAULT_LOCATION, help=f"地點，預設「{DX_PROMOTION_DEFAULT_LOCATION}」")
+    ap.add_argument("--location-note", default=DX_PROMOTION_DEFAULT_LOCATION_NOTE, help="地點備註")
+    ap.add_argument("--signup-url", default=DX_PROMOTION_DEFAULT_SIGNUP_URL, help="報名連結")
+
+
+def add_dx_promotion_send_args(ap: argparse.ArgumentParser) -> None:
+    """加入 video-title/video-desc 與收件者、附件、主旨、dry-run 這些共用寄送參數。"""
+    ap.add_argument("--video-title", required=True, help="本期播放影片標題")
+    ap.add_argument("--video-desc", required=True, help="影片簡介內容")
+    ap.add_argument("--subject", default=None, help="主旨，預設依 --date 組成 kd01 類別的固定主旨格式")
+    ap.add_argument("--to", action="append", default=None,
+                     help=f"收件者，可重複；不給則用預設群組（{len(DX_PROMOTION_DEFAULT_TO)} 個）")
+    ap.add_argument("--cc", action="append", default=None,
+                     help=f"副本，可重複；不給則用預設群組（{len(DX_PROMOTION_DEFAULT_CC)} 個）")
+    ap.add_argument("--bcc", action="append", default=[], help="密件副本，可重複")
+    ap.add_argument("--attach", action="append", default=[], metavar="PATH",
+                     help=f"附件路徑，可重複；只接受 {'/'.join(sorted(ALLOWED_ATTACH_EXT))}，單檔上限 15MB")
+    ap.add_argument("--dry-run", action="store_true", help="只印出預覽，不呼叫 Outlook、不建立草稿")
+
+
+def run_dx_promotion_draft(a: argparse.Namespace, body: str, is_html: bool) -> int:
+    """組收件者 namespace → 驗證附件 → 讀帳號 → dry-run 預覽或實際建草稿＋記錄＋印出結果。"""
+    from types import SimpleNamespace
+
+    ns = SimpleNamespace(
+        to=a.to or DX_PROMOTION_DEFAULT_TO,
+        cc=a.cc or DX_PROMOTION_DEFAULT_CC,
+        bcc=a.bcc,
+        subject=a.subject,
+    )
+
+    try:
+        attachments = validate_attachments(a.attach)
+    except ValueError as e:
+        sys.exit(str(e))
+
+    account_smtp = load_mail_account()
+
+    if a.dry_run:
+        print(render_preview(ns, body, is_html, attachments, account_smtp))
+        return 0
+
+    created_at = dt.datetime.now()
+    result = create_draft(ns, body, is_html, attachments, account_smtp)
+    log_path = log_draft(result, ns, is_html, attachments, created_at)
+    print(f"已建立草稿（未寄出）：資料夾={result['folder']}、帳號={result['account']}、EntryID={result['entry_id']}")
+    print(f"請自行到 Outlook 草稿匣檢查後按寄出。記錄：{log_path}")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
