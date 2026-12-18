@@ -233,6 +233,8 @@ flowchart TD
 
 ### 實際畫面
 
+#### 用 Claude Code 呼叫
+
 `kd-mail-read` 連線成功後，在 Claude Code 的 `/mcp` 清單裡會顯示為已連線，狀態是 2 個 tools：
 
 ![MCP servers 清單，kd-mail-read 已連線](images/mcp_kd_mail_read_01.png)
@@ -244,6 +246,18 @@ flowchart TD
 ![對話中呼叫 mail_run_weekly，摘要四個季度的主題](images/mcp_kd_mail_read_03.png)
 
 ![對話中呼叫 mail_run_weekly，只摘要 BI 相關場次](images/mcp_kd_mail_read_04.png)
+
+#### 用 Claude Desktop 呼叫
+
+除了在 Claude Code 的 `/mcp` 裡連線，也可以直接在 Claude 桌面版（Claude Desktop app）的對話視窗呼叫同一個 kd-mail-read server：
+
+![Claude 桌面版 claude_desktop_config.json 設定與列出 mail 相關 MCP](images/mcp_kd_mail_read_10.png)
+
+![Claude 桌面版對話中呼叫 mail_run_weekly，整理 2026 年 BI 課程清單](images/mcp_kd_mail_read_11.png)
+
+> Claude Code 是終端機 CLI／編輯器擴充套件，給開發者在專案裡用，MCP 設定檔是專案層級的 `.mcp.json`；
+> Claude Desktop 則是獨立的桌面聊天視窗程式，給一般對話使用，MCP 設定檔是帳號層級的 `claude_desktop_config.json`（MSIX 安裝時路徑在 `AppData\Local\Packages\Claude_<亂碼>\LocalCache\Roaming\Claude\` 底下）。
+> 兩者是不同的用戶端，但能連到同一個 kd-mail-read server、呼叫同樣的 `mail_run_weekly` 等 tools。
 
 ## 專案目錄架構
 
