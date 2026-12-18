@@ -143,6 +143,24 @@ flowchart TD
 - 跟本機執行一樣，**只建草稿、絕不寄出**；本機限定，需要連得到本機傳統版 Outlook，不支援雲端／HTTP 部署。
 - 詳見 `mcp-server/README.md`（server 清單、tools、架構）。
 
+### 實際畫面
+
+在 Claude Desktop 對話中詢問目前與 mail 有關的 MCP，以及 `mail_run_draft` 能跑哪些 job：
+
+![對話中詢問 mail 相關 MCP 與 mail_run_draft 的 job 清單](images/mail_write_01.PNG)
+
+呼叫 `mail_run_draft job=dx_promotion_v1` 建出的 Outlook 草稿（HTML 表格／綠色主題）：
+
+![dx_promotion_v1 建出的草稿，草稿清單與內文](images/mail_write_dx_v1_01.PNG)
+
+![dx_promotion_v1 草稿內文放大檢視](images/mail_write_dx_v1_02.PNG)
+
+呼叫 `mail_run_draft job=dx_promotion_v2` 建出的 Outlook 草稿（HTML 深藍橫幅／色塊卡片）：
+
+![dx_promotion_v2 建出的草稿，草稿清單與內文](images/mail_write_dx_v2_01.PNG)
+
+![dx_promotion_v2 草稿內文放大檢視](images/mail_write_dx_v2_02.PNG)
+
 ## 專案目錄架構
 
 ```
