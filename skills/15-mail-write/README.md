@@ -88,7 +88,7 @@ poetry run python scripts/draft_dx_promotion_v2.py --date 2026-12-25 `
 - 兩者都是 HTML 內文，收件者／副本與活動時間地點等基本資訊維護在 [jobs/dx_promotion_basic.json](jobs/dx_promotion_basic.json)（v1/v2 共用），可用 `--to`／`--cc`／`--time`／`--location`／`--signup-url` 等個別覆蓋。
 - 兩者都只是 `write_mail.py` 的薄包裝，共用同一套建草稿／記錄／帳號邏輯，詳細參數見 `--help` 或 [SKILL.md](SKILL.md)。
 
-#### 定期跑：有新內容才建草稿
+#### 用設定檔建草稿：jobs/ + run_jobs.py
 
 不想每次都打一長串參數，可以改用 `jobs/` 設定檔 + `run_jobs.py`：編輯
 `jobs/dx_promotion_v1.json`／`dx_promotion_v2.json` 的 `params`（新一集的日期、影片標題、講者等），
@@ -114,6 +114,35 @@ log 寫到 `output/_logs/promotion_jobs_yyyymmdd_hhMMss.log`。
 - **寄件帳號防呆**：`.env` 設定的 `MAIL_ACCOUNT` 在這台 Outlook 設定檔裡找不到對應帳號時直接報錯中止，不會用錯帳號建草稿。
 - **不留內文紀錄**：`output/_logs/draft_yyyymmdd.log` 只記時間、帳號、收件者、主旨、附件檔名，不記內文；內文與收件者也不存進 Claude 的 memory。
 
+## 透過 MCP 執行（kd-mail-write）
+
+### 執行時的呼叫鏈
+```mermaid
+flowchart TD
+    U["Claude 呼叫 mail_run_draft"] --> S["kd-mail-write server<br/>（由 mcp-server/.venv 啟動，常駐等待）"]
+    S --> T["toolkits/mail_write.py：run_draft()"]
+    T --> K["core/skill_runner.run_script()"]
+    K --> V["子行程（每次呼叫才新開 venv）<br/>15-mail-write/.venv/Scripts/python.exe<br/>scripts/run_jobs.py [jobs/&lt;job&gt;.json] [--dry-run]"]
+    V --> RJ["run_jobs.py 依設定檔呼叫對應的 draft_*.py"]
+    RJ --> O[("本機傳統版 Outlook（COM，只 Save()，不 Send()）")]
+    RJ --> LOG[("output/_logs/promotion_jobs_*.log")]
+    T --> RESP(["回傳 {exit_code, failed_count,<br/>log_path, output_tail}"])
+```
+
+### 建置過程
+
+1. `core/skill_runner.py`：通用的 `venv_python()`＋`run_script()`（跟 `kd-mail-read` 共用）。
+2. `toolkits/mail_write.py`：`register()` → `mail_run_draft`。
+3. `servers/mail_write/`：組裝成獨立的 `kd-mail-write` server（prefix `mail`，port 8104）。
+4. `.mcp.json` ＋ `pyproject.toml`：註冊 `kd-mail-write`，Claude 才連得到。
+
+### 執行機制
+- 兩個獨立的 venv：`mcp-server/.venv`（只跑 server 本身，裝 `mcp`）啟動一次、常駐；
+  `skills/15-mail-write/.venv`（已安裝 `pywin32`、`python-dotenv`）每次呼叫才新開子行程、跑完即結束，兩者不能混用。
+- `mail_run_draft` 只是多一條「隨選」的呼叫路徑，設定檔用法（`params`、`required`、`{{date}}` 等）跟本機直接執行 `scripts/run_jobs.py` 完全相同（見上方設定檔說明）；`job`（必填）給設定檔檔名（不含 `.json`，如 `"dx_promotion_v2"`），一次呼叫只跑這一個，避免不小心把 `jobs/*.json` 全部跑完、建出多封非預期草稿（省略 job、一次跑全部，仍可在本機直接執行 `scripts/run_jobs.py` 做到，見上方）；`dry_run=true` 只預覽，不建草稿。
+- 跟本機執行一樣，**只建草稿、絕不寄出**；本機限定，需要連得到本機傳統版 Outlook，不支援雲端／HTTP 部署。
+- 詳見 `mcp-server/README.md`（server 清單、tools、架構）。
+
 ## 專案目錄架構
 
 ```
@@ -132,7 +161,7 @@ log 寫到 `output/_logs/promotion_jobs_yyyymmdd_hhMMss.log`。
 │   ├─ draft_dx_promotion_v1.py            ← 數位開箱日通知（v1 HTML 表格／綠色主題）
 │   ├─ draft_dx_promotion_v2.py            ← 數位開箱日通知（v2 HTML 深藍橫幅／色塊卡片）
 │   └─ run_jobs.py               ← 跑 jobs/*.json 建草稿
-├─ jobs/                     ← 定期活動通知的設定檔（params 填這一集內容，見上方「定期跑」）
+├─ jobs/                     ← 活動通知的設定檔（params 填這一集內容，見上方「用設定檔建草稿」）
 │   ├─ default_mail.json              ← draft_default_mail.py 的設定檔範例（預設停用）
 │   ├─ dx_promotion_v1.json
 │   ├─ dx_promotion_v2.json
