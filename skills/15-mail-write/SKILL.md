@@ -50,7 +50,8 @@ python scripts/run_promotion_jobs.py --dry-run     # 只預覽，不建草稿
 ```
 
 `required` 列的欄位都有填才真的呼叫 `draft_dx_promotion_v1.py`／`v2.py` 建草稿；每次執行都會建立
-新草稿，不會跟上次內容比對。同樣只建草稿，不寄出。
+新草稿，不會跟上次內容比對。`params.subject` 裡可以寫 `{{date}}`，會自動換成 `params.date` 格式化後的
+日期，不用手動跟著 `date` 同步改第二次；整個留空則沿用腳本自己算的預設主旨格式。同樣只建草稿，不寄出。
 
 本機執行時，`python` 一律用本 skill 的虛擬環境：`poetry run python scripts/...`（或 `.venv\Scripts\python.exe`）。
 沒有 `.venv` 時先執行 `poetry install`（見 README「環境建置」）。

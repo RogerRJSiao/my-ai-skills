@@ -88,6 +88,8 @@ poetry run python scripts/run_promotion_jobs.py jobs/dx_promotion_v1.json   # �
 ```
 
 `required` 列的必填欄位都有填才會建草稿；每次執行都會建立新草稿，不會比對上次內容。
+`params.subject` 可以用 `{{date}}` 當日期的活變數（會自動換成 `params.date` 格式化後的值，
+不用手動跟著 `date` 同步改第二次），整個留空則沿用腳本自己算的預設主旨格式。
 log 寫到 `output/_logs/promotion_jobs_yyyymmdd_hhMMss.log`。
 
 ## 安全設計

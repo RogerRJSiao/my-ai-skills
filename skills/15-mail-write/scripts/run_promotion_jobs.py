@@ -16,6 +16,8 @@ v2.py 建草稿。
       "params": {"date": "2026-12-25", "topic_intro": "...", ...}
     }
     params 的 key 會轉成 --key-with-dash 參數傳給 script；留空的欄位不會傳，讓該腳本自己套用預設值。
+    params.subject 裡可以寫 {{date}}，會被換成 params.date（yyyy-mm-dd）格式化成 yyyy/mm/dd 後的值，
+    這樣 subject 不用跟著 date 手動同步；subject 整個留空則沿用該腳本自己算的預設主旨格式。
 
 - 每個設定檔各自執行，一個失敗不影響其他；exit code = 失敗的設定檔數（略過不算失敗）。
 - log 寫到 output/_logs/promotion_jobs_yyyymmdd_hhMMss.log。
@@ -44,6 +46,21 @@ def load(config: Path) -> dict:
     return data
 
 
+def resolve_subject(params: dict, say) -> dict:
+    """params.subject 裡的 {{date}} 換成 params.date 格式化成 yyyy/mm/dd 的值，讓 subject 不用手動跟 date 同步。"""
+    subject = params.get("subject")
+    if not subject or "{{date}}" not in subject:
+        return params
+    date_str = str(params.get("date", "")).strip()
+    try:
+        date_obj = dt.date.fromisoformat(date_str)
+    except ValueError:
+        say(f"  [警告] subject 裡有 {{{{date}}}}，但 date「{date_str}」不是 yyyy-mm-dd 格式，{{{{date}}}} 未代換")
+        return params
+    params = {**params, "subject": subject.replace("{{date}}", f"{date_obj:%Y/%m/%d}")}
+    return params
+
+
 def to_args(params: dict) -> list[str]:
     args = []
     for key, val in params.items():
@@ -68,6 +85,7 @@ def run_one(config: Path, say, dry_run: bool) -> str:
         say(f"[略過] {config.name}：欄位未填 {', '.join(missing)}（編輯 {config} 的 params 填入這一集的內容）")
         return "skip"
 
+    params = resolve_subject(params, say)
     script = SKILL_DIR / "scripts" / data["script"]
     args = to_args(params)
     if dry_run:
