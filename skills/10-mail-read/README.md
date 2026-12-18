@@ -12,6 +12,14 @@
 - Windows + **傳統版** Outlook 桌面版（已設定帳號）；新版 Outlook（Outlook for Windows）不支援 COM，腳本無法使用
 - Python 3.11 以上、[Poetry](https://python-poetry.org/docs/) 2.x
 
+### 沒有傳統版 Outlook 時要安裝什麼
+
+安裝**含傳統版 Outlook 的 Office**（例如用公司帳號從 office.com 安裝 Microsoft 365 Apps）。
+新版 Outlook 不支援 COM，Office 家用版（Home and Student）不含 Outlook，兩者都不能用。
+
+裝完後開啟傳統版 Outlook、加入公司帳號，「試用新版 Outlook」保持關閉。
+在那之前只能用 Microsoft 365 連接器讀信。
+
 ### 不用先開 Outlook 也能讀信
 
 執行前不必手動開啟 Outlook。腳本透過 COM 自動化取得 Outlook（`scripts/read_mail.py`）：

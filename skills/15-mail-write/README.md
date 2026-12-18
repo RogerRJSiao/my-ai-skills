@@ -8,6 +8,14 @@
 - Windows + **傳統版** Outlook 桌面版（已設定帳號）；新版 Outlook（Outlook for Windows）不支援 COM，腳本無法使用
 - Python 3.11 以上、[Poetry](https://python-poetry.org/docs/) 2.x
 
+### 沒有傳統版 Outlook 時要安裝什麼
+
+安裝**含傳統版 Outlook 的 Office**（例如用公司帳號從 office.com 安裝 Microsoft 365 Apps）。
+新版 Outlook 不支援 COM，Office 家用版（Home and Student）不含 Outlook，兩者都不能用。
+
+裝完後開啟傳統版 Outlook、加入 `.env` 的 `MAIL_ACCOUNT` 帳號，「試用新版 Outlook」保持關閉。
+在那之前只能用 `--dry-run` 預覽，本 skill 沒有備援。
+
 ## 環境建置
 
 本 skill 用 Poetry 管理虛擬環境，依賴（`pywin32`、`python-dotenv`）記在 `pyproject.toml`，確切版本鎖在 `poetry.lock`。
