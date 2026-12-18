@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 r"""
-run_promotion_jobs.py — 依 jobs/*.json 設定檔，呼叫對應的 draft_dx_promotion_v1.py /
+run_jobs.py — 依 jobs/*.json 設定檔，呼叫對應的 draft_dx_promotion_v1.py /
 v2.py 建草稿。
 
 用法（在 skill 資料夾執行）：
-    python scripts/run_promotion_jobs.py                        # 跑 jobs/ 下所有設定檔
-    python scripts/run_promotion_jobs.py jobs/dx_promotion_v1.json   # 只跑指定的
-    python scripts/run_promotion_jobs.py --dry-run              # 只預覽，不建草稿
+    python scripts/run_jobs.py                        # 跑 jobs/ 下所有設定檔
+    python scripts/run_jobs.py jobs/dx_promotion_v1.json   # 只跑指定的
+    python scripts/run_jobs.py --dry-run              # 只預覽，不建草稿
 
 設定檔格式（見 jobs/dx_promotion_v1.json／v2.json）：
     {
@@ -142,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
             log.flush()
             print(msg)
 
-        say(f"# run_promotion_jobs｜開始 {started:%Y-%m-%d %H:%M:%S}" + ("（dry-run）" if dry_run else ""))
+        say(f"# run_jobs｜開始 {started:%Y-%m-%d %H:%M:%S}" + ("（dry-run）" if dry_run else ""))
         for config in configs:
             say()
             try:

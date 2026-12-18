@@ -45,8 +45,8 @@ python scripts/draft_dx_promotion_v2.py --date 2026-12-25 --topic-intro "…" --
 （date／topic_intro／video_title／speaker／speaker_bio／video_desc／tags），存檔後執行：
 
 ```
-python scripts/run_promotion_jobs.py              # 跑 jobs/ 下所有設定檔
-python scripts/run_promotion_jobs.py --dry-run     # 只預覽，不建草稿
+python scripts/run_jobs.py              # 跑 jobs/ 下所有設定檔
+python scripts/run_jobs.py --dry-run     # 只預覽，不建草稿
 ```
 
 `required` 列的欄位都有填才真的呼叫 `draft_dx_promotion_v1.py`／`v2.py` 建草稿；每次執行都會建立

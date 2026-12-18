@@ -1,5 +1,5 @@
 {
-  "_說明": "每次要發新一集「數位開箱日 Office Hour」(v2 深藍橫幅版) 公告時，把 params 改成新一集的內容，存檔，再執行 scripts/run_promotion_jobs.py。params 跟上次成功建過草稿的內容一樣就不會重複建立；required 列出的欄位沒填就略過，不會建草稿。其餘欄位（time/location/location-note/signup-url/resource-url/year/to/cc/bcc/subject/attach）留空即用預設值，要覆蓋才填。",
+  "_說明": "每次要發新一集「數位開箱日 Office Hour」(v2 深藍橫幅版) 公告時，把 params 改成新一集的內容，存檔，再執行 scripts/run_jobs.py。params 跟上次成功建過草稿的內容一樣就不會重複建立；required 列出的欄位沒填就略過，不會建草稿。其餘欄位（time/location/location-note/signup-url/resource-url/year/to/cc/bcc/subject/attach）留空即用預設值，要覆蓋才填。",
   "enabled": true,
   "script": "draft_dx_promotion_v2.py",
   "required": ["date", "topic_intro", "video_title", "speaker", "speaker_bio", "video_desc", "tags"],

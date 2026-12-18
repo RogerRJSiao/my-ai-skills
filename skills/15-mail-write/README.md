@@ -77,14 +77,14 @@ poetry run python scripts/draft_dx_promotion_v2.py --date 2026-12-25 `
 
 #### 定期跑：有新內容才建草稿
 
-不想每次都打一長串參數，可以改用 `jobs/` 設定檔 + `run_promotion_jobs.py`：編輯
+不想每次都打一長串參數，可以改用 `jobs/` 設定檔 + `run_jobs.py`：編輯
 `jobs/dx_promotion_v1.json`／`dx_promotion_v2.json` 的 `params`（新一集的日期、影片標題、講者等），
 存檔後執行：
 
 ```powershell
-poetry run python scripts/run_promotion_jobs.py              # 跑 jobs/ 下所有設定檔
-poetry run python scripts/run_promotion_jobs.py --dry-run     # 只預覽，不建草稿
-poetry run python scripts/run_promotion_jobs.py jobs/dx_promotion_v1.json   # 只跑指定的
+poetry run python scripts/run_jobs.py              # 跑 jobs/ 下所有設定檔
+poetry run python scripts/run_jobs.py --dry-run     # 只預覽，不建草稿
+poetry run python scripts/run_jobs.py jobs/dx_promotion_v1.json   # 只跑指定的
 ```
 
 `required` 列的必填欄位都有填才會建草稿；每次執行都會建立新草稿，不會比對上次內容。
@@ -115,7 +115,7 @@ log 寫到 `output/_logs/promotion_jobs_yyyymmdd_hhMMss.log`。
 │   ├─ write_mail.py                      ← 建草稿（唯建草稿，不寄出）
 │   ├─ draft_dx_promotion_v1.py            ← 數位開箱日通知（v1 HTML 表格／綠色主題）
 │   ├─ draft_dx_promotion_v2.py            ← 數位開箱日通知（v2 HTML 深藍橫幅／色塊卡片）
-│   └─ run_promotion_jobs.py               ← 跑 jobs/*.json 建草稿
+│   └─ run_jobs.py               ← 跑 jobs/*.json 建草稿
 ├─ jobs/                     ← 定期活動通知的設定檔（params 填這一集內容，見上方「定期跑」）
 │   ├─ dx_promotion_v1.json
 │   ├─ dx_promotion_v2.json
