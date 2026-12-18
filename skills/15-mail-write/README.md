@@ -72,7 +72,7 @@ poetry run python scripts/draft_dx_promotion_v2.py --date 2026-12-25 `
 
 - v1：HTML 表格／綠色主題，版面對應 2026/11/20 實際寄出的「📢【數位開箱日 Office Hour】…」那封信，含講者／tags（`templates/temp_dx_promnotion_v1.html`）。
 - v2：HTML 深藍橫幅／色塊卡片／圓角，版面完全採用「RE 測試電郵_數位開箱日報名通知 gemini HTML版本」那封信的設計，含講者／tags，文末含資源連結與年度（`templates/temp_dx_promnotion_v2.html`）。
-- 兩者都是 HTML 內文，預設收件者是固定的部門群組清單，可用 `--to`／`--cc` 覆蓋。
+- 兩者都是 HTML 內文，收件者／副本與活動時間地點等基本資訊維護在 [jobs/dx_promotion_basic.json](jobs/dx_promotion_basic.json)（v1/v2 共用），可用 `--to`／`--cc`／`--time`／`--location`／`--signup-url` 等個別覆蓋。
 - 兩者都只是 `write_mail.py` 的薄包裝，共用同一套建草稿／記錄／帳號邏輯，詳細參數見 `--help` 或 [SKILL.md](SKILL.md)。
 
 #### 定期跑：有新內容才建草稿
@@ -116,7 +116,8 @@ log 寫到 `output/_logs/promotion_jobs_yyyymmdd_hhMMss.log`。
 │   └─ run_promotion_jobs.py               ← 跑 jobs/*.json 建草稿
 ├─ jobs/                     ← 定期活動通知的設定檔（params 填這一集內容，見上方「定期跑」）
 │   ├─ dx_promotion_v1.json
-│   └─ dx_promotion_v2.json
+│   ├─ dx_promotion_v2.json
+│   └─ dx_promotion_basic.json        ← v1/v2 共用的基本資訊（收件者／副本、活動時間地點、報名連結）
 ├─ templates/                ← 電郵內文範本（.txt 純文字／.html 排版，{{...}} 佔位符）
 │   ├─ README.md
 │   └─ example_notice.txt

@@ -1,0 +1,18 @@
+{
+  "_說明": "數位開箱日 Office Hour v1／v2 共用的基本資訊（收件者／副本、活動時間地點、報名連結）。write_mail.py 啟動時會讀這個檔案當預設值；draft_dx_promotion_v1.py/v2.py 的 --to／--cc／--time／--location／--location-note／--signup-url 仍可個別覆蓋。要調整這些固定不變的基本資訊改這裡就好，不用改程式碼。",
+  "to": [
+    "12.課別群組 董事長室 稽核室",
+    "13.課別群組 總公司 (營業 研發 管理 生產)",
+    "14.課別群組 台灣廠-員林",
+    "15.課別群組 台灣廠-雲林",
+    "1F.建豐群組"
+  ],
+  "cc": [
+    "10.協理以上管理者",
+    "11.經副理管理者"
+  ],
+  "time": "14:00 ~ 16:00",
+  "location": "KD會議室",
+  "location_note": "依實際報名情形，再通知開課地點",
+  "signup_url": "https://forms.office.com/r/rJSZ4sALfi"
+}

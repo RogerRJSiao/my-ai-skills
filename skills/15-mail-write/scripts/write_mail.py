@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import json
 import sys
 from pathlib import Path
 
@@ -160,18 +161,33 @@ def log_draft(result: dict, a: argparse.Namespace, is_html: bool, attachments: l
 # 兩個版本除了範本與內文欄位不同，收件者預設群組、date/time/location 等共用參數、
 # 以及「組 namespace → 驗證附件 → 讀帳號 → dry-run 或建草稿＋記錄＋印出結果」的流程完全相同。
 
-DX_PROMOTION_DEFAULT_TIME = "14:00 ~ 16:00"
-DX_PROMOTION_DEFAULT_LOCATION = "KD會議室"
-DX_PROMOTION_DEFAULT_LOCATION_NOTE = "依實際報名情形，再通知開課地點"
-DX_PROMOTION_DEFAULT_SIGNUP_URL = "https://forms.office.com/r/rJSZ4sALfi"
-DX_PROMOTION_DEFAULT_TO = [
-    "12.課別群組 董事長室 稽核室",
-    "13.課別群組 總公司 (營業 研發 管理 生產)",
-    "14.課別群組 台灣廠-員林",
-    "15.課別群組 台灣廠-雲林",
-    "1F.建豐群組",
-]
-DX_PROMOTION_DEFAULT_CC = ["10.協理以上管理者", "11.經副理管理者"]
+DX_PROMOTION_BASIC_FILE = SKILL_DIR / "jobs" / "dx_promotion_basic.json"
+
+
+def _load_dx_promotion_basic() -> dict:
+    """收件者／副本與活動時間地點等固定不變的基本資訊改放 jobs/dx_promotion_basic.json 維護，不寫死在程式碼裡；
+    檔案不存在或格式不對時整組退回空值（to/cc 用空清單，其餘欄位用空字串），讓使用者自行用對應參數指定。"""
+    try:
+        data = json.loads(DX_PROMOTION_BASIC_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    return {
+        "to": [str(x) for x in data.get("to", [])],
+        "cc": [str(x) for x in data.get("cc", [])],
+        "time": str(data.get("time", "")),
+        "location": str(data.get("location", "")),
+        "location_note": str(data.get("location_note", "")),
+        "signup_url": str(data.get("signup_url", "")),
+    }
+
+
+_DX_PROMOTION_BASIC = _load_dx_promotion_basic()
+DX_PROMOTION_DEFAULT_TO = _DX_PROMOTION_BASIC["to"]
+DX_PROMOTION_DEFAULT_CC = _DX_PROMOTION_BASIC["cc"]
+DX_PROMOTION_DEFAULT_TIME = _DX_PROMOTION_BASIC["time"]
+DX_PROMOTION_DEFAULT_LOCATION = _DX_PROMOTION_BASIC["location"]
+DX_PROMOTION_DEFAULT_LOCATION_NOTE = _DX_PROMOTION_BASIC["location_note"]
+DX_PROMOTION_DEFAULT_SIGNUP_URL = _DX_PROMOTION_BASIC["signup_url"]
 
 
 def dx_promotion_subject(date_obj: dt.date) -> str:
