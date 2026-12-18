@@ -22,6 +22,23 @@ python scripts/write_mail.py --to a@x.com [--to b@y.com] [--cc ...] [--bcc ...]
                               [--dry-run]
 ```
 
+### 通用範本腳本（任意 `{{...}}` 範本）
+
+`draft_default_mail.py` 是預設款（標準格式）的電郵，不用 `--template` 時預設套
+`templates/temp_default_mail.txt`：
+
+```
+python scripts/draft_default_mail.py --to a@x.com --subject "主旨" \
+       --var 收件人="王小明" --var 事項說明="…" --var 寄件人="資訊部" --dry-run
+
+python scripts/draft_default_mail.py --template templates/其他範本.html --to a@x.com --subject "主旨" \
+       --var 標題="…" --dry-run
+```
+
+- `--var 名稱=值` 可重複，名稱要跟範本裡的 `{{名稱}}` 一致；範本還有沒代換到的佔位符會直接報錯中止，不建立草稿。
+- 範本副檔名是 `.html` 就當 HTML 內文、`.txt` 就當純文字內文。
+- 同樣是 `write_mail.py` 的薄包裝，只建草稿不寄出。
+
 ### 數位開箱日 Office Hour 專用腳本
 
 這封信是定期發送的活動通知（對應 `10-mail-read` 的 `kd01_info_dx_by_workshop` 類別），已經固定成兩個專用腳本，
@@ -49,9 +66,11 @@ python scripts/run_jobs.py              # 跑 jobs/ 下所有設定檔
 python scripts/run_jobs.py --dry-run     # 只預覽，不建草稿
 ```
 
-`required` 列的欄位都有填才真的呼叫 `draft_dx_promotion_v1.py`／`v2.py` 建草稿；每次執行都會建立
-新草稿，不會跟上次內容比對。`params.subject` 裡可以寫 `{{date}}`，會自動換成 `params.date` 格式化後的
-日期，不用手動跟著 `date` 同步改第二次；整個留空則沿用腳本自己算的預設主旨格式。同樣只建草稿，不寄出。
+`required` 列的欄位都有填才真的呼叫對應的 `script`（`draft_dx_promotion_v1.py`／`v2.py`／`draft_default_mail.py`）
+建草稿；每次執行都會建立新草稿，不會跟上次內容比對。`params.subject` 裡可以寫 `{{date}}`，會自動換成
+`params.date` 格式化後的日期，不用手動跟著 `date` 同步改第二次；整個留空則沿用腳本自己算的預設主旨格式。
+`params` 的值可以是陣列（轉成多個同名參數，例如多個收件者）；`vars` 這個 key 是物件，轉成多個 `--var`
+給 `draft_default_mail.py`（見 `jobs/default_mail.json`）。同樣只建草稿，不寄出。
 
 本機執行時，`python` 一律用本 skill 的虛擬環境：`poetry run python scripts/...`（或 `.venv\Scripts\python.exe`）。
 沒有 `.venv` 時先執行 `poetry install`（見 README「環境建置」）。

@@ -13,7 +13,7 @@
 
 ## 使用方式
 
-目前 `write_mail.py` 不做自動代入（避免過度設計），流程是：
+`write_mail.py` 本身不做自動代入（避免過度設計），流程是：
 
 1. Claude 挑選對應的範本檔，讀出內容。
 2. 依這次要寄的對象，把 `{{...}}` 佔位符換成實際文字。
@@ -21,9 +21,14 @@
    HTML 範本用 `--html-body-file` 傳入。一律先 `--dry-run` 給使用者確認，HTML 範本建議再實際建一次草稿、
    到 Outlook 草稿匣檢查排版無誤後才算完成。
 
+有固定排版、固定欄位的範本可以寫一支專用腳本自己做代入（例如 `draft_dx_promotion_v1/v2.py`）；
+`scripts/draft_default_mail.py` 則是預設款（標準格式）的電郵，它會自動把 `--var 名稱=值`
+代入範本的 `{{名稱}}`（不用先存成暫存檔），沒給 `--template` 時預設套 `temp_default_mail.txt`，詳見
+[SKILL.md](../SKILL.md)。
+
 ## 範例
 
-- `example_notice.txt`：純文字範本的最小範例。
+- `temp_default_mail.txt`：純文字範本的最小範例，也是 `scripts/draft_default_mail.py` 沒指定 `--template` 時的預設範本。
 - `temp_dx_promnotion_v1.html`／`temp_dx_promnotion_v2.html`：對應 10-mail-read 的 `kd01_info_dx_by_workshop` 類別
   （數位開箱日 Office Hour 定期活動通知）的兩種 HTML 排版，分別對應兩封實際寄出信件的版面，
   由 `scripts/draft_dx_promotion_v1.py` / `v2.py` 固定套用，見 [SKILL.md](../SKILL.md)。
@@ -33,7 +38,7 @@
 
 {{事項說明}}
 
-如有問題歡迎回信。
+如有問題，請您回信告知。
 
 {{寄件人}}
 ```

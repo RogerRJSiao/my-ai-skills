@@ -1,0 +1,15 @@
+{
+  "_說明": "通用通知信範例：script 是 draft_default_mail.py，params 沒有 template 這個 key，所以沒指定範本時會用 templates/temp_default_mail.txt 當樣板。vars 的 key（收件人／事項說明／寄件人）要跟範本裡的 {{...}} 佔位符名稱一致；要換別的範本就加一個 template 欄位指到該檔案路徑。這份是示範，預設 enabled=false，複製改一份給實際通知用。",
+  "enabled": false,
+  "script": "draft_default_mail.py",
+  "required": ["subject"],
+  "params": {
+    "to": ["a@x.com"],
+    "subject": "【測試文件】系統維護通知",
+    "vars": {
+      "收件人": "王小明",
+      "事項說明": "【測試文件】○○○ 系統將於本週六 22:00~24:00 進行維護，期間暫停服務，造成不便敬請見諒。",
+      "寄件人": "資訊部"
+    }
+  }
+}

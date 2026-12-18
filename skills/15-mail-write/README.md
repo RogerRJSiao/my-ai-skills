@@ -56,6 +56,19 @@ poetry run python scripts/write_mail.py --to a@x.com --subject "主旨" --html-b
 
 `templates/` 放常用信件的內文範本（純文字 `.txt` 或 HTML `.html`，`{{...}}` 佔位符），詳見 [templates/README.md](templates/README.md)。
 
+### 通用範本腳本
+
+`draft_default_mail.py` 是預設款（標準格式）的電郵，沒給 `--template` 時預設套
+[templates/temp_default_mail.txt](templates/temp_default_mail.txt)：
+
+```powershell
+poetry run python scripts/draft_default_mail.py --to a@x.com --subject "主旨" `
+    --var 收件人="王小明" --var 事項說明="…" --var 寄件人="資訊部" --dry-run
+```
+
+`--var 名稱=值` 可重複，名稱要跟範本裡的 `{{名稱}}` 一致；還有沒代換到的佔位符會直接報錯、不建立草稿。
+範本副檔名是 `.html` 當 HTML 內文、`.txt` 當純文字內文，同樣只建草稿不寄出。
+
 ### 數位開箱日 Office Hour 專用腳本
 
 這封定期活動通知已經固定成兩個專用腳本，不用每次重新拼內文，只填會變的欄位：
@@ -90,6 +103,8 @@ poetry run python scripts/run_jobs.py jobs/dx_promotion_v1.json   # 只跑指定
 `required` 列的必填欄位都有填才會建草稿；每次執行都會建立新草稿，不會比對上次內容。
 `params.subject` 可以用 `{{date}}` 當日期的活變數（會自動換成 `params.date` 格式化後的值，
 不用手動跟著 `date` 同步改第二次），整個留空則沿用腳本自己算的預設主旨格式。
+`params` 的值可以是陣列（轉成多個同名參數，例如多個收件者）；`vars` 是物件，轉成多個 `--var`
+傳給 `draft_default_mail.py`（範例見 [jobs/default_mail.json](jobs/default_mail.json)）。
 log 寫到 `output/_logs/promotion_jobs_yyyymmdd_hhMMss.log`。
 
 ## 安全設計
@@ -113,16 +128,20 @@ log 寫到 `output/_logs/promotion_jobs_yyyymmdd_hhMMss.log`。
 ├─ .env                     ← 實際設定（不進版控）
 ├─ scripts/
 │   ├─ write_mail.py                      ← 建草稿（唯建草稿，不寄出）
+│   ├─ draft_default_mail.py               ← 通用範本＋{{...}} 變數建草稿（預設套 temp_default_mail.txt）
 │   ├─ draft_dx_promotion_v1.py            ← 數位開箱日通知（v1 HTML 表格／綠色主題）
 │   ├─ draft_dx_promotion_v2.py            ← 數位開箱日通知（v2 HTML 深藍橫幅／色塊卡片）
 │   └─ run_jobs.py               ← 跑 jobs/*.json 建草稿
 ├─ jobs/                     ← 定期活動通知的設定檔（params 填這一集內容，見上方「定期跑」）
+│   ├─ default_mail.json              ← draft_default_mail.py 的設定檔範例（預設停用）
 │   ├─ dx_promotion_v1.json
 │   ├─ dx_promotion_v2.json
 │   └─ dx_promotion_basic.json        ← v1/v2 共用的基本資訊（收件者／副本、活動時間地點、報名連結）
 ├─ templates/                ← 電郵內文範本（.txt 純文字／.html 排版，{{...}} 佔位符）
 │   ├─ README.md
-│   └─ example_notice.txt
+│   ├─ temp_default_mail.txt           ← draft_default_mail.py 的預設範本
+│   ├─ temp_dx_promnotion_v1.html
+│   └─ temp_dx_promnotion_v2.html
 └─ output/
     └─ _logs/                ← 建草稿／job 執行紀錄（不記內文，不進版控）
 ```

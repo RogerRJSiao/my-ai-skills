@@ -16,6 +16,8 @@ v2.py 建草稿。
       "params": {"date": "2026-12-25", "topic_intro": "...", ...}
     }
     params 的 key 會轉成 --key-with-dash 參數傳給 script；留空的欄位不會傳，讓該腳本自己套用預設值。
+    值可以是陣列，會轉成多個 --key value（例如多個收件者）；"vars" 這個 key 是物件，轉成多個
+    --var 名稱=值（給 draft_default_mail.py 的範本佔位符用，見 jobs/default_mail.json）。
     params.subject 裡可以寫 {{date}}，會被換成 params.date（yyyy-mm-dd）格式化成 yyyy/mm/dd 後的值，
     這樣 subject 不用跟著 date 手動同步；subject 整個留空則沿用該腳本自己算的預設主旨格式。
 
@@ -62,11 +64,23 @@ def resolve_subject(params: dict, say) -> dict:
 
 
 def to_args(params: dict) -> list[str]:
+    """params 轉成 CLI 參數：純量值轉成單一 --key value；陣列轉成多個 --key value（例如多個收件者／附件）；
+    "vars" 這個 key 比較特別，是物件（{範本佔位符名稱: 值}），轉成多個 --var 名稱=值（給 draft_default_mail.py 用）。
+    空字串／None 一律跳過，不傳給底層腳本，讓它自己套用預設值。"""
     args = []
     for key, val in params.items():
-        if val is None or str(val).strip() == "":
+        if val is None:
             continue
-        args += [f"--{key.replace('_', '-')}", str(val)]
+        if key == "vars" and isinstance(val, dict):
+            for var_key, var_val in val.items():
+                if str(var_val).strip() != "":
+                    args += ["--var", f"{var_key}={var_val}"]
+            continue
+        values = val if isinstance(val, list) else [val]
+        flag = f"--{key.replace('_', '-')}"
+        for v in values:
+            if str(v).strip() != "":
+                args += [flag, str(v)]
     return args
 
 
@@ -126,7 +140,16 @@ def main(argv: list[str] | None = None) -> int:
     dry_run = "--dry-run" in args
     configs = [Path(a) for a in args if a != "--dry-run"]
     if not configs:
-        configs = sorted(JOBS_DIR.glob("*.json"))
+        # 自動掃描 jobs/*.json 時，跳過沒有 "script" 欄位的檔案（例如 dx_promotion_basic.json 這種
+        # 共用資料檔，不是 job）；明確指定路徑執行時不做這層篩選，打錯檔名或格式不對照樣會報錯。
+        for p in sorted(JOBS_DIR.glob("*.json")):
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                configs.append(p)
+                continue
+            if isinstance(data, dict) and "script" in data:
+                configs.append(p)
     if not configs:
         print(f"{JOBS_DIR} 底下沒有設定檔")
         return 2
