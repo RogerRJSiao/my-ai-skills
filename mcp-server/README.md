@@ -15,9 +15,10 @@
 |---|---|---|---|---|---|
 | `kd-grading-internal` | `training_internal`（內訓） | `gi_` | 8101 | 主機 A | 04-excel-grading |
 | `kd-mail-read` | — | `mail_` | 8103 | 本機限定（需連本機 Outlook） | 10-mail-read |
+| `kd-mail-write` | — | `mail_` | 8104 | 本機限定（需連本機 Outlook） | 15-mail-write |
 
-**在本 repo 用 Claude Code 開發時：** 根目錄的 `.mcp.json` 已經設定好這兩個 server，開啟這個
-repo 就會自動載入，不需要手動啟動。兩者都指向 `mcp-server/.venv/Scripts/python.exe`（Windows
+**在本 repo 用 Claude Code 開發時：** 根目錄的 `.mcp.json` 已經設定好這三個 server，開啟這個
+repo 就會自動載入，不需要手動啟動。三者都指向 `mcp-server/.venv/Scripts/python.exe`（Windows
 路徑；macOS/Linux 改成 `.venv/bin/python`）。
 
 **手動啟動單一 server**（例如要用 streamable-http，或在其他專案／主機上跑）：
@@ -31,7 +32,7 @@ python -m kd_mcp.servers.grading_internal --transport streamable-http --port 810
 kd-grading-internal --help
 ```
 
-`kd-mail-read` 只能在裝了傳統版 Outlook 的本機執行，沒有雲端／HTTP 部署的情境。
+`kd-mail-read`、`kd-mail-write` 只能在裝了傳統版 Outlook 的本機執行，沒有雲端／HTTP 部署的情境。
 
 ## 2. Tools 清單
 
@@ -77,6 +78,20 @@ AI，不在這裡重複。以下是 `SKILL.md` 沒提到、純 tool API 層級�
 | `mail_run_weekly` | 同上，跑 `jobs/weekly.json` | 是（同上） |
 
 兩者都回傳 `{"config", "exit_code"（= `failed_jobs`，0 代表全部成功）, "log_path", "output_tail"}`。
+
+### kd-mail-write（`mail_` 前綴）
+
+跟 `kd-mail-read` 同一種模式：`15-mail-write` 也沒有 engine，這組 tool 只是在它自己的
+`.venv` 裡用子行程跑它既有的 `scripts/run_jobs.py`，不接受任意
+`draft_dx_promotion_v*.py` 參數——每次要發新一集公告，要先編輯 `jobs/*.json` 的
+`params` 填好內容，再呼叫這個 tool。只會 `.Save()` 成 Outlook 草稿，不會 `.Send()`。
+
+| Tool | 用途 | 會寫檔？ |
+|---|---|---|
+| `mail_run_draft` | 跑 `scripts/run_jobs.py` 其中**一個**設定檔；`job`（必填）給設定檔檔名（不含 `.json`，如 `"dx_promotion_v1"`），避免一次呼叫把 `jobs/*.json` 全部跑完、建出多封非預期草稿；`dry_run=true` 只預覽，不建草稿 | 是（`dry_run=false` 時建立 Outlook 草稿、寫 `output/_logs/` 的 log） |
+
+回傳 `{"job", "dry_run", "exit_code"（= `failed_count`，0 代表成功或被略過）, "log_path", "output_tail"}`。
+`required` 欄位沒填的設定檔會被略過（不算失敗）；每次執行都會建立新草稿，不會跟上次內容比對。
 
 ## 3. 開發環境建立（git clone 之後）
 
@@ -141,10 +156,12 @@ mcp-server/
 │  │  └─ tooling.py                #   tool 包裝：稽核 log＋可預期錯誤轉 ToolError
 │  ├─ toolkits/                    # ③ 可重用的 tool 組
 │  │  ├─ grading.py                #   register(mcp, *, domain, prefix, data_root, output, ...)
-│  │  └─ mail_read.py              #   register(mcp, *, prefix, skill_dir, ...)（包 skill_runner）
+│  │  ├─ mail_read.py              #   register(mcp, *, prefix, skill_dir, ...)（包 skill_runner）
+│  │  └─ mail_write.py             #   register(mcp, *, prefix, skill_dir, ...)（包 skill_runner）
 │  └─ servers/                     # ④ 實際啟動的 server
 │     ├─ grading_internal/         #   kd-grading-internal（內訓）→ 主機 A
-│     └─ mail_read/                #   kd-mail-read（讀信排程）→ 本機限定
+│     ├─ mail_read/                #   kd-mail-read（讀信排程）→ 本機限定
+│     └─ mail_write/               #   kd-mail-write（建草稿排程）→ 本機限定
 ```
 
 相依方向：`servers → toolkits → core`、`runtime → core`。`core/` 不 import `mcp`。
@@ -155,7 +172,8 @@ mcp-server/
 |---|---|
 | `kd-grading-internal` 專屬 | `core/registry.py`、`core/grading/`、`toolkits/grading.py`、`servers/grading_internal/` |
 | `kd-mail-read` 專屬 | `core/skill_runner.py`、`toolkits/mail_read.py`、`servers/mail_read/` |
-| 兩者共用 | `core/config.py`、`core/security.py`、`core/logging.py`、`runtime/` |
+| `kd-mail-write` 專屬 | `core/skill_runner.py`（與 `kd-mail-read` 共用）、`toolkits/mail_write.py`、`servers/mail_write/` |
+| 三者共用 | `core/config.py`、`core/security.py`、`core/logging.py`、`runtime/` |
 
 ### skill.toml
 

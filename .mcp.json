@@ -9,6 +9,11 @@
       "type": "stdio",
       "command": "mcp-server/.venv/Scripts/python.exe",
       "args": ["-m", "kd_mcp.servers.mail_read"]
+    },
+    "kd-mail-write": {
+      "type": "stdio",
+      "command": "mcp-server/.venv/Scripts/python.exe",
+      "args": ["-m", "kd_mcp.servers.mail_write"]
     }
   }
 }

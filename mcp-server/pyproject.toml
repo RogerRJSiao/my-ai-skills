@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kd-mcp"
-version = "0.2.0"
+version = "0.3.0"
 description = "MCP servers exposing my-ai-skills automation (training grading, ...) as tools"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -20,6 +20,7 @@ office = ["openpyxl>=3.1"]
 [project.scripts]
 kd-grading-internal = "kd_mcp.servers.grading_internal.__main__:main"
 kd-mail-read = "kd_mcp.servers.mail_read.__main__:main"
+kd-mail-write = "kd_mcp.servers.mail_write.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
