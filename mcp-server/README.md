@@ -17,9 +17,14 @@
 | `kd-mail-read` | — | `mail_` | 8103 | 本機限定（需連本機 Outlook） | 10-mail-read |
 | `kd-mail-write` | — | `mail_` | 8104 | 本機限定（需連本機 Outlook） | 15-mail-write |
 
-**在本 repo 用 Claude Code 開發時：** 根目錄的 `.mcp.json` 已經設定好這三個 server，開啟這個
-repo 就會自動載入，不需要手動啟動。三者都指向 `mcp-server/.venv/Scripts/python.exe`（Windows
-路徑；macOS/Linux 改成 `.venv/bin/python`）。
+**在本 repo 用 Claude Code 開發時：** 根目錄的 `.mcp.json` 已經設定好這三個 server，開啟這個 repo 就會自動載入。
+python 路徑是 `${KD_MCP_REPO}/mcp-server/.venv/Scripts/python.exe`（用絕對路徑，session 開在子資料夾也連得上）。
+每台電腦第一次使用前，先把使用者環境變數 `KD_MCP_REPO` 設成 repo 根目錄（用 `/` 分隔），再重新啟動 Claude；
+沒設定時三個 server 都連不上：
+
+```powershell
+[Environment]::SetEnvironmentVariable("KD_MCP_REPO", "<repo 根目錄，用 / 分隔>", "User")
+```
 
 **手動啟動單一 server**（例如要用 streamable-http，或在其他專案／主機上跑）：
 
