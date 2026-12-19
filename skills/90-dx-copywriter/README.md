@@ -87,6 +87,16 @@ python scripts/dx_mail_copy.py publish --session 3 --dry-run
 python scripts/dx_mail_copy.py publish --session 3                 # 建草稿＋備存
 ```
 
+MCP 呼叫範例（Claude 桌面版）：
+
+![MCP servers 清單：kd-dx-copywriter 與其他三個 server 都已連線](images/dx_copywriter_00.png)
+
+![dx_copywriting_prepare 回傳 ready，dx_copywriting_publish dry-run 兩封都通過，等使用者確認才建草稿](images/dx_copywriter_02.png)
+
+![確認後建出兩封草稿並備存：v2 深藍橫幅版草稿](images/dx_copywriter_03.png)
+
+![v1 綠色表格版草稿，活動說明、影片簡介、標籤都來自 copy JSON](images/dx_copywriter_04.png)
+
 最簡單的用法是在 Claude Code 直接說：「寫 Y26_99 場的文案」（或「把 copy JSON 的欄位補上」）。Claude 會一路做完摘要、來源檢查、填 `video_desc`／`tags`／`topic_intro_v1`／`topic_intro_v2`、字數檢查與 `preview`，中間不停下來問；已經有內容的欄位不會覆蓋。做完會停在產生 job 之前，等你確認文案後才 `apply`、建草稿。
 
 欄位由 Claude Code 對話中的 Claude 撰寫，腳本本身不呼叫任何 AI 服務，不需要 API key。
