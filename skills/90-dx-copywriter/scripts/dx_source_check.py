@@ -514,6 +514,42 @@ def run_checks(copy_path: Path | None = None, session: str | None = None) -> lis
     return results
 
 
+def record_session_check(session: str, results: list[dict]) -> dict:
+    #--有指定場次且該列有效時（不論其他項目是否通過）：
+    #--  原檔檢查次數 +1；有找到歷次摘要時，歷次電郵檔名填入 history 檔名（不同才改）
+    #--  建立文案 JSON 草稿 output/copy_<預定日期>.json（已存在就不動）
+    #--寫不進去（例如 Excel 開著）只回報在 warnings，不算失敗項目
+    rec = {"check_count": None, "history_name": None, "copy_draft": None,
+           "copy_path": "", "warnings": []}
+    if not any(r["type"] == "session" and r["status"] == "ok" for r in results):
+        return rec
+    hist_path = next((r["path"] for r in results
+                      if r["type"] == "history" and r["status"] == "ok"), None)
+    try:
+        row = find_session(load_plan()[0], session)
+        count = row["原檔檢查次數"] or "0"
+        if not count.isdigit():
+            raise SourceError(f"原檔檢查次數不是數字：{count}")
+        changes = {"原檔檢查次數": str(int(count) + 1)}
+        old_hist = row["歷次電郵檔名"]
+        if hist_path and Path(hist_path).name != old_hist:
+            changes["歷次電郵檔名"] = Path(hist_path).name
+        update_plan(session, **changes)
+        rec["check_count"] = (int(count), int(count) + 1)
+        if "歷次電郵檔名" in changes:
+            rec["history_name"] = (old_hist, changes["歷次電郵檔名"])
+    except SourceError as e:
+        rec["warnings"].append(f"規劃表沒有更新：{e}")
+    try:
+        row = find_session(load_plan()[0], session)
+        path = write_copy_draft(row)
+        rec["copy_path"] = str(path or copy_path_for(row))
+        rec["copy_draft"] = "created" if path else "exists"
+    except (SourceError, OSError) as e:
+        rec["warnings"].append(f"文案草稿沒有建立：{e}")
+    return rec
+
+
 #--單獨執行：逐項檢查並印出結果
 def main() -> int:
     #--Windows 終端機預設 cp950，改成 UTF-8 才不會印出亂碼
@@ -546,39 +582,22 @@ def main() -> int:
                 label = "src/ 其他素材"
             print(f"[OK]   {label}：{r['path']}")
 
-    #--有指定場次且該列有效，回寫規劃表該場（不論其他項目是否通過）：
-    #--  原檔檢查次數 +1；有找到歷次摘要時，歷次電郵檔名填入第 0 步產生的 history 檔名（不同才改）
-    #--寫不進去（例如 Excel 開著）只提醒，不算失敗項目
-    session_ok = any(r["type"] == "session" and r["status"] == "ok" for r in results)
-    hist_path = next((r["path"] for r in results if r["type"] == "history" and r["status"] == "ok"), None)
-    if args.session and session_ok:
-        try:
-            row = find_session(load_plan()[0], args.session)
-            count = row["原檔檢查次數"] or "0"
-            if not count.isdigit():
-                raise SourceError(f"原檔檢查次數不是數字：{count}")
-            changes = {"原檔檢查次數": str(int(count) + 1)}
-            old_hist = row["歷次電郵檔名"]
-            if hist_path and Path(hist_path).name != old_hist:
-                changes["歷次電郵檔名"] = Path(hist_path).name
-            update_plan(args.session, **changes)
-            print(f"\n場次 {row['場次']} 原檔檢查次數：{count} → {int(count) + 1}")
-            if "歷次電郵檔名" in changes:
-                print(f"場次 {row['場次']} 歷次電郵檔名：{old_hist or '（空白）'} → {changes['歷次電郵檔名']}")
-        except SourceError as e:
-            print(f"\n[WARN] 規劃表沒有更新：{e}")
-
-    #--有指定場次且該列有效：建立文案 JSON 草稿 output/copy_<預定日期>.json（給 apply → 15-mail-write）
-    if args.session and session_ok:
-        try:
-            path = write_copy_draft(find_session(load_plan()[0], args.session))
-            if path:
-                print(f"文案草稿：已建立 {path}（video_desc、tags、topic_intro_v1/v2 待 Claude 填寫）")
-                print(f"  下一步：在 Claude Code 說「寫 {args.session} 場的文案」，會自動補上空欄位並產生電郵內文 MD")
-            else:
-                print("文案草稿：已存在，不覆蓋")
-        except (SourceError, OSError) as e:
-            print(f"[WARN] 文案草稿沒有建立：{e}")
+    #--有指定場次且該列有效：回寫規劃表（原檔檢查次數 +1、歷次電郵檔名）、建立文案 JSON 草稿
+    if args.session:
+        rec = record_session_check(args.session, results)
+        if rec["check_count"]:
+            old, new = rec["check_count"]
+            print(f"\n場次 {args.session} 原檔檢查次數：{old} → {new}")
+        if rec["history_name"]:
+            old, new = rec["history_name"]
+            print(f"場次 {args.session} 歷次電郵檔名：{old or '（空白）'} → {new}")
+        if rec["copy_draft"] == "created":
+            print(f"文案草稿：已建立 {rec['copy_path']}（video_desc、tags、topic_intro_v1/v2 待 Claude 填寫）")
+            print(f"  下一步：在 Claude Code 說「寫 {args.session} 場的文案」，會自動補上空欄位並產生電郵內文 MD")
+        elif rec["copy_draft"] == "exists":
+            print("文案草稿：已存在，不覆蓋")
+        for msg in rec["warnings"]:
+            print(f"[WARN] {msg}")
 
     failed = sum(r["status"] == "fail" for r in results)
     print(f"\n失敗 {failed} 項" if failed else "\n全部通過")
