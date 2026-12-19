@@ -74,6 +74,19 @@ python scripts/dx_mail_copy.py archive --session 3 --dry-run
 python scripts/dx_mail_copy.py archive --session 3
 ```
 
+也可以用 MCP server `kd-dx-copywriter`（設定在 repo 根目錄的 `.mcp.json`，見 [mcp-server/README.md](../../mcp-server/README.md)）的兩個 tool 完成整個流程：
+
+- `dx_copywriting_prepare`：檢查來源、寫入文案欄位、產生電郵內文預覽（= 第 0～3 步＋preview）
+- `dx_copywriting_publish`：文案完整且沒有字數／標籤警告才建兩封草稿，兩封都建好才備存（= 第 3～5 步）；預設 dry-run
+
+本機一樣可以用指令跑這兩步，結果以 JSON 印出：
+
+```powershell
+python scripts/dx_mail_copy.py prepare --session 3                 # 欄位 JSON 用 --fields 檔案 或 --fields -（stdin）
+python scripts/dx_mail_copy.py publish --session 3 --dry-run
+python scripts/dx_mail_copy.py publish --session 3                 # 建草稿＋備存
+```
+
 最簡單的用法是在 Claude Code 直接說：「寫 Y26_99 場的文案」（或「把 copy JSON 的欄位補上」）。Claude 會一路做完摘要、來源檢查、填 `video_desc`／`tags`／`topic_intro_v1`／`topic_intro_v2`、字數檢查與 `preview`，中間不停下來問；已經有內容的欄位不會覆蓋。做完會停在產生 job 之前，等你確認文案後才 `apply`、建草稿。
 
 欄位由 Claude Code 對話中的 Claude 撰寫，腳本本身不呼叫任何 AI 服務，不需要 API key。

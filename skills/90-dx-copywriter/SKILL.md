@@ -7,6 +7,17 @@ description: 數位開箱日 Office Hour 的文案產生器：讀 10-mail-read �
 
 本 skill 只負責**文案**（摘要＋撰寫）。讀信交給 `10-mail-read`，建草稿交給 `15-mail-write`；不要在這裡重寫讀信或建草稿的邏輯。
 
+## 用 MCP（kd-dx-copywriter）
+
+有 `dx_copywriting_prepare`／`dx_copywriting_publish` 兩個 tool 時（例如在 Claude Desktop），用它們取代下面的指令；規則一樣照本檔與 [references/copy_style.md](references/copy_style.md)：
+
+1. `dx_copywriting_prepare(session)`：`stage="need_fields"` 時，依回傳的 `materials`（風格指南、逐字稿、講義、講者、最近幾集範例）寫四個欄位。
+2. `dx_copywriting_prepare(session, video_desc=…, tags=…, topic_intro_v1=…, topic_intro_v2=…)`：有 `warnings`／`errors` 就改好，帶 `overwrite=true` 再呼叫，直到 `stage="ready"`；把 `preview_md` 給使用者確認。
+3. `dx_copywriting_publish(session, dry_run=true)`：`stage="dry_run_ok"` 才給使用者看結果，**使用者確認後**才 `dx_copywriting_publish(session, dry_run=false)`。
+4. `stage="draft_failed"` 時不會備存；看 `archive.drafts_created`，只用 `only="v1"`／`"v2"` 重試缺的那封，不要整個重跑（會多建一封重複草稿）。
+
+`dx_copywriting_publish` 會在文案不完整、有字數／標籤警告時直接擋下，兩封草稿都建好才備存；建草稿與備存是同一步，備存後要改文案得從 `output/dx_copy_<時戳>/` 把素材搬回 `src/`，並清空規劃表的「文案歸檔位置」。
+
 ## 一鍵寫文案（預設做法）
 
 使用者要「寫某一場的文案」或「把 copy JSON 的欄位補上」時，**一路做完第 0–3 步，中間不停下來問**，做完才回報：
@@ -135,7 +146,6 @@ python scripts/dx_mail_copy.py apply output/copy_20261225.json --session 3
 
 - MCP（kd-mail-write）：`mail_run_draft(job="generated/dx_copywriter_v1", dry_run=true)`、
   `mail_run_draft(job="generated/dx_copywriter_v2", dry_run=true)`，確認後去掉 `dry_run` 各呼叫一次。
-  `output_tail` 的中文目前會顯示成亂碼（MCP 端的編碼問題），以 `exit_code` 和 log 檔為準。
 - 或本機：
 
   ```powershell
