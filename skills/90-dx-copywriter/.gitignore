@@ -1,0 +1,7 @@
+# 主題素材（可能含內部資料）與本機產出，不進版控
+src/*
+!src/README.md
+!src/plan_workshops.example.csv
+!src/speaker.example.json
+output/*
+!output/.gitkeep
