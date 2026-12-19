@@ -2,5 +2,8 @@
 output/*
 !output/.gitkeep
 
+# 90-dx-copywriter 的 dx_mail_copy.py apply 產生的 job（每集文案不同，本機產出，不進版控）
+jobs/generated/
+
 # 原始 .msg 來源（可能含完整收件者名單等內部資訊）：只當場轉成範本用，不進版控
 templates/*.msg
