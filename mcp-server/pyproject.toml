@@ -21,6 +21,7 @@ office = ["openpyxl>=3.1"]
 kd-grading-internal = "kd_mcp.servers.grading_internal.__main__:main"
 kd-mail-read = "kd_mcp.servers.mail_read.__main__:main"
 kd-mail-write = "kd_mcp.servers.mail_write.__main__:main"
+kd-dx-copywriter = "kd_mcp.servers.dx_copywriter.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

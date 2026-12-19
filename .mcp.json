@@ -14,6 +14,11 @@
       "type": "stdio",
       "command": "${KD_MCP_REPO}/mcp-server/.venv/Scripts/python.exe",
       "args": ["-m", "kd_mcp.servers.mail_write"]
+    },
+    "kd-dx-copywriter": {
+      "type": "stdio",
+      "command": "${KD_MCP_REPO}/mcp-server/.venv/Scripts/python.exe",
+      "args": ["-m", "kd_mcp.servers.dx_copywriter"]
     }
   }
 }

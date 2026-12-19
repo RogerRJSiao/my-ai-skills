@@ -16,11 +16,12 @@
 | `kd-grading-internal` | `training_internal`（內訓） | `gi_` | 8101 | 主機 A | 04-excel-grading |
 | `kd-mail-read` | — | `mail_` | 8103 | 本機限定（需連本機 Outlook） | 10-mail-read |
 | `kd-mail-write` | — | `mail_` | 8104 | 本機限定（需連本機 Outlook） | 15-mail-write |
+| `kd-dx-copywriter` | — | `dx_` | 8105 | 本機限定（建草稿要連本機 Outlook） | 90-dx-copywriter（建草稿借用 15-mail-write） |
 
-**在本 repo 用 Claude Code 開發時：** 根目錄的 `.mcp.json` 已經設定好這三個 server，開啟這個 repo 就會自動載入。
+**在本 repo 用 Claude Code 開發時：** 根目錄的 `.mcp.json` 已經設定好這四個 server，開啟這個 repo 就會自動載入。
 python 路徑是 `${KD_MCP_REPO}/mcp-server/.venv/Scripts/python.exe`（用絕對路徑，session 開在子資料夾也連得上）。
 每台電腦第一次使用前，先把使用者環境變數 `KD_MCP_REPO` 設成 repo 根目錄（用 `/` 分隔），再重新啟動 Claude；
-沒設定時三個 server 都連不上：
+沒設定時四個 server 都連不上：
 
 ```powershell
 [Environment]::SetEnvironmentVariable("KD_MCP_REPO", "<repo 根目錄，用 / 分隔>", "User")
@@ -37,7 +38,7 @@ python -m kd_mcp.servers.grading_internal --transport streamable-http --port 810
 kd-grading-internal --help
 ```
 
-`kd-mail-read`、`kd-mail-write` 只能在裝了傳統版 Outlook 的本機執行，沒有雲端／HTTP 部署的情境。
+`kd-mail-read`、`kd-mail-write`、`kd-dx-copywriter` 只能在裝了傳統版 Outlook 的本機執行，沒有雲端／HTTP 部署的情境。
 
 ## 2. Tools 清單
 
@@ -97,6 +98,21 @@ AI，不在這裡重複。以下是 `SKILL.md` 沒提到、純 tool API 層級�
 
 回傳 `{"job", "dry_run", "exit_code"（= `failed_count`，0 代表成功或被略過）, "log_path", "output_tail"}`。
 `required` 欄位沒填的設定檔會被略過（不算失敗）；每次執行都會建立新草稿，不會跟上次內容比對。
+
+### kd-dx-copywriter（`dx_` 前綴）
+
+`90-dx-copywriter` 只用標準函式庫、沒有自己的 `.venv`，所以用 mcp-server 自己的 Python
+（`sys.executable`）跑它的 `scripts/dx_mail_copy.py prepare`／`publish`，結果以 JSON 回傳；
+建草稿那一步再由 `publish` 用 `15-mail-write` 的 `.venv` 跑它的 `scripts/run_jobs.py`
+（只 `.Save()`，不 `.Send()`）。文案由呼叫端的 Claude 撰寫，server 不呼叫任何 AI 服務。
+
+| Tool | 用途 | 會寫檔？ |
+|---|---|---|
+| `dx_copywriting_prepare` | 檢查來源 → 今天沒有歷次摘要就產生 → 沒有文案 JSON 就建立 → 寫入傳入的 `video_desc`／`tags`／`topic_intro_v1`／`topic_intro_v2`（已有內容的欄位不覆蓋，`overwrite=true` 才覆蓋；`speaker`／`speaker_bio` 一律從 `speaker.example.json` 帶入）→ 產生電郵內文預覽。還有欄位沒寫時，`materials` 附上風格指南、逐字稿、講義、講者與最近幾集範例 | 是（`output/history_*.md`、`copy_*.json`、`copy_*.md`；規劃表「原檔檢查次數」每次呼叫 +1） |
+| `dx_copywriting_publish` | 文案不完整、有字數／標籤警告、來源檢查失敗或該場已備存時擋下（`stage="blocked"`）；否則產生 15 的 `jobs/generated/dx_copywriter_v1/v2.json` → 一封一封建草稿 → **兩封都建好才備存**到 `output/dx_copy_<時戳>/`。一封失敗就停、不備存（`stage="draft_failed"`，`archive.drafts_created` 列出已建好的），重試用 `only="v1"`／`"v2"` 只建缺的那封。`dry_run=true`（預設）整個流程預覽一遍，不建草稿、不寫 job、不搬檔 | 是（`dry_run=false` 時：Outlook 草稿、generated job、規劃表「文案生成次數」+1 與「文案歸檔位置」、搬檔） |
+
+`dx_copywriting_prepare` 回傳 `stage`：`checks_failed` → `need_fields` → `has_errors`／`has_warnings` → `ready`；
+`dx_copywriting_publish` 回傳 `stage`：`blocked`／`draft_failed`／`dry_run_ok`／`published`。
 
 ## 3. 開發環境建立（git clone 之後）
 
