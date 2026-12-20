@@ -16,6 +16,7 @@ import re
 import sys
 from datetime import date, datetime
 from pathlib import Path
+from typing import cast
 
 #--命名：類型在前（DIR_／FILE_／JOB_／HTML_／FIELDS_／ROLES_／IGNORE_），再接所屬與用途
 #--所屬：DX = 90-dx-copywriter、READ = 10-mail-read、WRITE = 15-mail-write
@@ -441,6 +442,8 @@ def run_checks(copy_path: Path | None = None, session: str | None = None) -> lis
         except SourceError as e:
             fail("session", str(e))
     for role, path in role_paths.items():
+        #--role_paths 只在 row 取得之後才會有內容
+        assert row is not None
         name, column, _, required = ROLES_DX_SRC[role]
         if path.is_file():
             ok("src", path, role=role, mtime=mtime_of(path))
@@ -553,7 +556,7 @@ def record_session_check(session: str, results: list[dict]) -> dict:
 #--單獨執行：逐項檢查並印出結果
 def main() -> int:
     #--Windows 終端機預設 cp950，改成 UTF-8 才不會印出亂碼
-    sys.stdout.reconfigure(encoding="utf-8")
+    cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--session",

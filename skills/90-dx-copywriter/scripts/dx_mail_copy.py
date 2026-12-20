@@ -24,6 +24,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import re
@@ -34,6 +35,7 @@ import tempfile
 import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import cast
 
 #--路徑、欄位、範本對應與驗證函式都由 dx_source_check.py 提供（同一個 scripts/ 資料夾）
 from dx_source_check import (
@@ -638,7 +640,7 @@ def publish(session: str, dry_run: bool = True, only: str | None = None) -> dict
     res["checks"] = checks
     res["blocked"] += [r["message"] for r in checks if r["status"] == "fail"]
     res["blocked"] += [f"文案規則｜{r['message']}" for r in checks if r["status"] == "warn"]
-    plan = None
+    plan = python = data = None
     try:
         python = write_venv_python()
         if not res["blocked"]:
@@ -649,6 +651,8 @@ def publish(session: str, dry_run: bool = True, only: str | None = None) -> dict
     if res["blocked"]:
         res["stage"] = "blocked"
         return res
+    #--沒被擋下代表上面的 try 全部執行成功，三者必有值
+    assert plan is not None and python is not None and data is not None
 
     #--2. apply：產生兩個 job（dry-run 寫到暫存資料夾，不動 generated/ 與規劃表）
     jobs = build_jobs(data, copy_path)
@@ -714,8 +718,8 @@ def cmd_publish(args) -> int:
 
 def main() -> None:
     #--Windows 終端機預設 cp950，改成 UTF-8 才不會印出亂碼或遇到 emoji 報錯
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.stdin.reconfigure(encoding="utf-8")
+    cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="utf-8")
+    cast(io.TextIOWrapper, sys.stdin).reconfigure(encoding="utf-8")
 
     #--子指令：context（歷次摘要）、apply（產生 15 的 jobs/generated/）、preview（電郵內文 MD）、archive（備存這一集）
     #--        prepare、publish（MCP 用的合併指令，輸出 JSON）
