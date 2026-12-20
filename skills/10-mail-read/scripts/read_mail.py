@@ -29,6 +29,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 FOLDERS = {"inbox": 6, "sent": 5, "drafts": 16, "deleted": 3}  # OlDefaultFolders
 MAIL_CLASS = 43  # olMail
@@ -76,7 +77,7 @@ def clean_body(text: str) -> str:
     return "\n".join(out)
 
 
-def _get(item, attr, default=""):
+def _get(item, attr, default: Any = "") -> Any:
     """Non-mail items (auto-replies, reports) lack some properties; never fail on them."""
     try:
         v = getattr(item, attr)
@@ -122,6 +123,8 @@ def _walk(folder, path, ns=None, skip=None, skipped=None):
     if skip is not None:
         try:
             eid = folder.EntryID
+            #-- 有 skip 時呼叫端一定會帶 ns；放在 try 內，萬一為 None 仍落到 except（hit=None），行為不變
+            assert ns is not None
             hit = next((name for sid, name in skip if eid == sid or ns.CompareEntryIDs(eid, sid)), None)
         except Exception:
             hit = None
@@ -186,7 +189,8 @@ def search(subject: str | list[str], folder: str = "inbox", days: int = 30, limi
     except pywintypes.com_error as e:
         # CO_E_CLASSSTRING／REGDB_E_CLASSNOTREG：沒有註冊 Outlook.Application，
         # 通常是沒裝傳統版 Outlook，或只有新版 Outlook（olk.exe，不支援 COM）
-        if e.hresult in (-2147221005, -2147221164):
+        #-- com_error 的 hresult 即 args[0]；pywin32 型別 stub 沒宣告 hresult
+        if e.args[0] in (-2147221005, -2147221164):
             sys.exit("找不到傳統版 Outlook 桌面版（COM 元件 Outlook.Application 未註冊）。\n"
                      "新版 Outlook（Outlook for Windows）不支援 COM，本腳本無法使用；"
                      "請在有傳統版 Outlook 的電腦執行，或改用 Microsoft 365 連接器。")

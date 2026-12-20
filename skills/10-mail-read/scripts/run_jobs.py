@@ -23,11 +23,13 @@ run_jobs.py — 依設定檔依序執行多個 read_mail.py 指令，給排程�
 from __future__ import annotations
 
 import datetime as dt
+import io
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import cast
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
 READ_MAIL = Path("scripts") / "read_mail.py"   # 相對 SKILL_DIR，讓檔頭記錄的指令可直接重跑
@@ -98,7 +100,7 @@ def run(config: str | Path) -> int:
 def main(argv: list[str] | None = None) -> int:
     # 主旨有 emoji；cp950 主控台印不出來時用 ? 代替，不要讓排程因印字失敗（log 檔仍是完整 UTF-8）
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(errors="replace")
+        cast(io.TextIOWrapper, sys.stdout).reconfigure(errors="replace")
     args = sys.argv[1:] if argv is None else argv
     if len(args) != 1:
         print("用法：python scripts/run_jobs.py <jobs 設定檔，例如 jobs/daily.json>")

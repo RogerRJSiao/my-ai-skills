@@ -20,6 +20,7 @@ import datetime as dt
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 try:
     from dotenv import load_dotenv  # type: ignore
@@ -78,7 +79,7 @@ def find_account(ns, smtp: str):
     return None
 
 
-def render_preview(a: argparse.Namespace, body: str, is_html: bool, attachments: list[Path], account: str | None) -> str:
+def render_preview(a: argparse.Namespace | SimpleNamespace, body: str, is_html: bool, attachments: list[Path], account: str | None) -> str:
     lines = [
         "將建立以下草稿（尚未建立，--dry-run 僅預覽）：",
         f"- 寄件帳號：{account or '（.env 未設定 MAIL_ACCOUNT，使用 Outlook 預設帳號）'}",
@@ -94,7 +95,7 @@ def render_preview(a: argparse.Namespace, body: str, is_html: bool, attachments:
     return "\n".join(lines)
 
 
-def create_draft(a: argparse.Namespace, body: str, is_html: bool, attachments: list[Path], account_smtp: str | None) -> dict:
+def create_draft(a: argparse.Namespace | SimpleNamespace, body: str, is_html: bool, attachments: list[Path], account_smtp: str | None) -> dict:
     try:
         import win32com.client  # type: ignore
     except ImportError:
@@ -105,7 +106,8 @@ def create_draft(a: argparse.Namespace, body: str, is_html: bool, attachments: l
         outlook = win32com.client.Dispatch("Outlook.Application")
         ns = outlook.GetNamespace("MAPI")
     except pywintypes.com_error as e:
-        if e.hresult in (-2147221005, -2147221164):
+        #-- com_error 的 hresult 即 args[0]；pywin32 型別 stub 沒宣告 hresult
+        if e.args[0] in (-2147221005, -2147221164):
             sys.exit("找不到傳統版 Outlook 桌面版（COM 元件 Outlook.Application 未註冊）。\n"
                      "新版 Outlook（Outlook for Windows）不支援 COM，本腳本無法使用；"
                      "請在有傳統版 Outlook 的電腦執行。")
@@ -143,7 +145,7 @@ def create_draft(a: argparse.Namespace, body: str, is_html: bool, attachments: l
     }
 
 
-def log_draft(result: dict, a: argparse.Namespace, is_html: bool, attachments: list[Path], created_at: dt.datetime) -> Path:
+def log_draft(result: dict, a: argparse.Namespace | SimpleNamespace, is_html: bool, attachments: list[Path], created_at: dt.datetime) -> Path:
     """只記建立了哪封草稿（時間／帳號／收件者／主旨／附件檔名／內文格式），不記內文。"""
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     log_path = LOG_DIR / f"draft_{created_at:%Y%m%d}.log"

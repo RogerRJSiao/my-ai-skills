@@ -27,11 +27,13 @@ v2.py 建草稿。
 from __future__ import annotations
 
 import datetime as dt
+import io
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import cast
 
 SKILL_DIR = Path(__file__).resolve().parents[1]
 JOBS_DIR = SKILL_DIR / "jobs"
@@ -135,7 +137,7 @@ def run_one(config: Path, say, dry_run: bool) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(errors="replace")
+        cast(io.TextIOWrapper, sys.stdout).reconfigure(errors="replace")
     args = sys.argv[1:] if argv is None else argv
     dry_run = "--dry-run" in args
     configs = [Path(a) for a in args if a != "--dry-run"]
