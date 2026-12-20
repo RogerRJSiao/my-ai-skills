@@ -1,0 +1,5 @@
+# 查詢名單與查詢結果都含個人資料，不進版控
+src/*
+!src/input_people.example.csv
+output/*
+!output/.gitkeep
