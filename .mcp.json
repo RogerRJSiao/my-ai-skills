@@ -19,6 +19,11 @@
       "type": "stdio",
       "command": "${KD_MCP_REPO}/mcp-server/.venv/Scripts/python.exe",
       "args": ["-m", "kd_mcp.servers.dx_copywriter"]
+    },
+    "kd-background-check": {
+      "type": "stdio",
+      "command": "${KD_MCP_REPO}/mcp-server/.venv/Scripts/python.exe",
+      "args": ["-m", "kd_mcp.servers.background_check"]
     }
   }
 }

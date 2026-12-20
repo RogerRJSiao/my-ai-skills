@@ -17,11 +17,12 @@
 | `kd-mail-read` | — | `mail_` | 8103 | 本機限定（需連本機 Outlook） | 10-mail-read |
 | `kd-mail-write` | — | `mail_` | 8104 | 本機限定（需連本機 Outlook） | 15-mail-write |
 | `kd-dx-copywriter` | — | `dx_` | 8105 | 本機限定（建草稿要連本機 Outlook） | 90-dx-copywriter（建草稿借用 15-mail-write） |
+| `kd-background-check` | — | `background_person_` | 8106 | 本機限定（Bing 搜尋會開 Chrome 視窗，驗證碼要人處理） | 80-background-check |
 
-**在本 repo 用 Claude Code 開發時：** 根目錄的 `.mcp.json` 已經設定好這四個 server，開啟這個 repo 就會自動載入。
+**在本 repo 用 Claude Code 開發時：** 根目錄的 `.mcp.json` 已經設定好這五個 server，開啟這個 repo 就會自動載入。
 python 路徑是 `${KD_MCP_REPO}/mcp-server/.venv/Scripts/python.exe`（用絕對路徑，session 開在子資料夾也連得上）。
 每台電腦第一次使用前，先把使用者環境變數 `KD_MCP_REPO` 設成 repo 根目錄（用 `/` 分隔），再重新啟動 Claude；
-沒設定時四個 server 都連不上：
+沒設定時五個 server 都連不上：
 
 ```powershell
 [Environment]::SetEnvironmentVariable("KD_MCP_REPO", "<repo 根目錄，用 / 分隔>", "User")
@@ -39,6 +40,7 @@ kd-grading-internal --help
 ```
 
 `kd-mail-read`、`kd-mail-write`、`kd-dx-copywriter` 只能在裝了傳統版 Outlook 的本機執行，沒有雲端／HTTP 部署的情境。
+`kd-background-check` 也只在本機執行：Bing 搜尋會開 Chrome 視窗，出現驗證碼時要使用者在視窗裡處理。
 
 ## 2. Tools 清單
 
@@ -87,7 +89,7 @@ AI，不在這裡重複。以下是 `SKILL.md` 沒提到、純 tool API 層級�
 
 ### kd-mail-write（`mail_` 前綴）
 
-跟 `kd-mail-read` 同一種模式：`15-mail-write` 也沒有 engine，這組 tool 只是在它自己的
+`15-mail-write` 沒有 engine，這組 tool 只是在它自己的
 `.venv` 裡用子行程跑它既有的 `scripts/run_jobs.py`，不接受任意
 `draft_dx_promotion_v*.py` 參數——每次要發新一集公告，要先編輯 `jobs/*.json` 的
 `params` 填好內容，再呼叫這個 tool。只會 `.Save()` 成 Outlook 草稿，不會 `.Send()`。
@@ -101,7 +103,7 @@ AI，不在這裡重複。以下是 `SKILL.md` 沒提到、純 tool API 層級�
 
 ### kd-dx-copywriter（`dx_` 前綴）
 
-跟 `kd-mail-write` 同一種模式：在 `90-dx-copywriter` 自己的 `.venv`（先在該 skill 執行
+在 `90-dx-copywriter` 自己的 `.venv`（先在該 skill 執行
 `poetry install`）裡跑它的 `scripts/dx_mail_copy.py prepare`／`publish`，結果以 JSON 回傳；
 文案欄位用 stdin 傳給腳本。建草稿那一步再由 `publish` 用 `15-mail-write` 的 `.venv`
 跑它的 `scripts/run_jobs.py`（只 `.Save()`，不 `.Send()`）。文案由呼叫端的 Claude 撰寫，
@@ -114,6 +116,22 @@ server 不呼叫任何 AI 服務。
 
 `dx_copywriting_prepare` 回傳 `stage`：`archived`（該場已備存，什麼都不改）／`checks_failed` → `need_fields` → `has_errors`／`has_warnings` → `ready`；
 `dx_copywriting_publish` 回傳 `stage`：`blocked`／`draft_failed`／`dry_run_ok`／`published`。
+
+### kd-background-check（`background_person_` 前綴）
+
+在 `80-background-check` 自己的 `.venv`（先在該 skill 執行
+`poetry install`）裡跑它的 `scripts/bg_check.py`，結果以 JSON 回傳。判斷是不是同一個人、挑關鍵詞、寫摘要與 profile
+由呼叫端的 Claude 做，server 不呼叫任何 AI 服務。查詢名單是該 skill 的 `src/input_people.csv`，`item` 是它的「項次」。
+
+| Tool | 用途 | 會寫檔？ |
+|---|---|---|
+| `background_person_check` | 不給 `item`：列出名單與每人的 `next_step`。給 `item`：先存 `keywords`／`records`／`profile`（有給才存，全部檢查過才寫入），再看資料夾做到哪裡、往下走一步：stage1 → 挑關鍵詞 → stage2 → 公司登記與專利 → init → 判定 → profile → render。會開 Chrome 的 stage1／stage2 要 `run_search=true` 才執行；`redo` 可明確重跑某一步 | 是（各步驟的 `bg_*` 檔、`output/.browser_profile/`、render 時加一筆到 `output/bg_profiles_fetched.json`） |
+
+回傳的 `stage`：`confirm_search`（先告訴使用者會開 Chrome、驗證碼要手動處理，再以 `run_search=true` 呼叫）→ `need_keywords`
+→ `stage2_done` → `need_verdicts`（`materials.evidence` 是還沒判定的網址與網頁內文，可分批回填）→ `need_profile`
+→ `has_errors`（依 `errors` 修正再呼叫）→ `rendered`；報告已存在時是 `done`，什麼都不做。
+`redo="init"` 會清掉已填的判定、`redo="render"` 會在 `bg_profiles_fetched.json` 多一筆，兩者都要先問使用者。
+撰寫規則與不可寫的敏感資訊見 `skills/80-background-check/SKILL.md`。
 
 ## 3. 開發環境建立（git clone 之後）
 
@@ -179,11 +197,15 @@ mcp-server/
 │  ├─ toolkits/                    # ③ 可重用的 tool 組
 │  │  ├─ grading.py                #   register(mcp, *, domain, prefix, data_root, output, ...)
 │  │  ├─ mail_read.py              #   register(mcp, *, prefix, skill_dir, ...)（包 skill_runner）
-│  │  └─ mail_write.py             #   register(mcp, *, prefix, skill_dir, ...)（包 skill_runner）
+│  │  ├─ mail_write.py             #   register(mcp, *, prefix, skill_dir, ...)（包 skill_runner）
+│  │  ├─ dx_copywriter.py          #   register(mcp, *, prefix, skill_dir, ...)（包 skill_runner）
+│  │  └─ background_check.py       #   register(mcp, *, prefix, skill_dir, ...)（包 skill_runner，一個 background_person_check）
 │  └─ servers/                     # ④ 實際啟動的 server
 │     ├─ grading_internal/         #   kd-grading-internal（內訓）→ 主機 A
 │     ├─ mail_read/                #   kd-mail-read（讀信排程）→ 本機限定
-│     └─ mail_write/               #   kd-mail-write（建草稿排程）→ 本機限定
+│     ├─ mail_write/               #   kd-mail-write（建草稿排程）→ 本機限定
+│     ├─ dx_copywriter/            #   kd-dx-copywriter（數位開箱日文案）→ 本機限定
+│     └─ background_check/         #   kd-background-check（背景調查）→ 本機限定
 ```
 
 相依方向：`servers → toolkits → core`、`runtime → core`。`core/` 不 import `mcp`。
@@ -193,9 +215,12 @@ mcp-server/
 | 分類 | 檔案 |
 |---|---|
 | `kd-grading-internal` 專屬 | `core/registry.py`、`core/grading/`、`toolkits/grading.py`、`servers/grading_internal/` |
-| `kd-mail-read` 專屬 | `core/skill_runner.py`、`toolkits/mail_read.py`、`servers/mail_read/` |
-| `kd-mail-write` 專屬 | `core/skill_runner.py`（與 `kd-mail-read` 共用）、`toolkits/mail_write.py`、`servers/mail_write/` |
-| 三者共用 | `core/config.py`、`core/security.py`、`core/logging.py`、`runtime/` |
+| `kd-mail-read` 專屬 | `toolkits/mail_read.py`、`servers/mail_read/` |
+| `kd-mail-write` 專屬 | `toolkits/mail_write.py`、`servers/mail_write/` |
+| `kd-dx-copywriter` 專屬 | `toolkits/dx_copywriter.py`、`servers/dx_copywriter/` |
+| `kd-background-check` 專屬 | `toolkits/background_check.py`、`servers/background_check/` |
+| 純 script server 共用（mail-read、mail-write、dx-copywriter、background-check） | `core/skill_runner.py` |
+| 全部共用 | `core/config.py`、`core/security.py`、`core/logging.py`、`runtime/` |
 
 ### skill.toml
 
