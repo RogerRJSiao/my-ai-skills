@@ -27,6 +27,7 @@ import re
 import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import cast
 
 import openpyxl
 from openpyxl.utils import get_column_letter, range_boundaries
@@ -122,7 +123,7 @@ def _read_rels(zf: zipfile.ZipFile, part: str) -> list[dict]:
     ]
 
 
-def _workbook_rid_targets(zf: zipfile.ZipFile) -> dict[str, str]:
+def _workbook_rid_targets(zf: zipfile.ZipFile) -> dict[str | None, str]:
     return {r["Id"]: r["Target"] for r in _read_rels(zf, "xl/workbook.xml")}
 
 
@@ -474,6 +475,9 @@ def _sort_and_filter(root) -> tuple[list[dict], list[dict]]:
     base = range_boundaries(af.attrib["ref"])[0] if af is not None and af.attrib.get("ref") else 1
 
     def column(fc):
+        #-- base 為 None 時 base + int(...) 本來就會 TypeError 而回傳 None
+        if base is None:
+            return None
         try:
             return get_column_letter(base + int(fc.attrib.get("colId")))
         except (TypeError, ValueError):
@@ -529,6 +533,7 @@ def grades_sheet_info(wb, xlsx_path: Path, sheet_name: str = SHEET_GRADES, wb_va
 
     # rubric 2.5 names the fixed range A1:G16
     min_col, min_row, max_col, max_row = range_boundaries(GRADES_BORDER_RANGE)
+    assert min_col is not None and min_row is not None and max_col is not None and max_row is not None
     missing_border = []
     for r in range(min_row, max_row + 1):
         for col in range(min_col, max_col + 1):
@@ -668,7 +673,7 @@ def main():
     import json
     import sys
 
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description="Dump the facts needed to grade one S06 Excel submission (JSON).")
     ap.add_argument("submission")
     ap.add_argument("--question", default=None,

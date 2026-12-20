@@ -29,15 +29,18 @@ Usage:
     python check_batch.py --batch 202609
     python check_batch.py --root D:\\claude_data --batch 202609
 """
+import io
 import re
 import csv
 import sys
 import argparse
 import datetime as dt
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import openpyxl                                         # noqa: E402
+from openpyxl.worksheet._read_only import ReadOnlyWorksheet   # noqa: E402
 from init_batch import (                                # noqa: E402
     ASSETS, GRADING_DIR, course_code, default_root, domain,
 )
@@ -114,7 +117,7 @@ def check_roster(dest: Path, course: str, batch: str, rep: Report):
         return
     try:
         wb = openpyxl.load_workbook(f, read_only=True, data_only=True)
-        ws = wb.worksheets[0]
+        ws = cast(ReadOnlyWorksheet, wb.worksheets[0])
         n = sum(1 for r in ws.iter_rows(min_row=2, values_only=True)
                 if any(v not in (None, "") for v in r))
         wb.close()
@@ -147,7 +150,7 @@ def has_data(path: Path) -> bool:
         return path.stat().st_size > 0
     wb = openpyxl.load_workbook(path, read_only=True)
     try:
-        return any(v not in (None, "") for ws in wb.worksheets
+        return any(v not in (None, "") for ws in cast("list[ReadOnlyWorksheet]", wb.worksheets)
                    for r in ws.iter_rows(values_only=True) for v in r)
     finally:
         wb.close()
@@ -172,7 +175,7 @@ def check_templates(dest: Path, rep: Report):
             modified = None
             if f.suffix.lower() == ".xlsx":
                 wb = openpyxl.load_workbook(f, read_only=True)
-                modified = wb.properties.modified
+                modified = cast("dt.datetime | None", wb.properties.modified)
                 wb.close()
         except Exception as e:
             rep.fail(f"{name} 讀取失敗：{type(e).__name__}: {e}")
@@ -234,8 +237,8 @@ def check_results(dest: Path, course: str, batch: str, rep: Report):
 
 
 def main():
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="utf-8", errors="replace")
+    cast(io.TextIOWrapper, sys.stderr).reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description="Check a grading batch folder before grading (read-only).")
     ap.add_argument("--root", default=None,
                     help="資料根目錄，例如 D:\\claude_data；省略時同 init_batch.py（local_config.json → 內建預設值）")

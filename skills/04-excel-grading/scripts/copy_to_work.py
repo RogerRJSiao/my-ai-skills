@@ -25,14 +25,17 @@ Usage:
     python copy_to_work.py --batch 202701 --type docx --dry-run
     python copy_to_work.py --root D:\\claude_data --batch 202701 --type xlsx
 """
+import io
 import re
 import sys
 import shutil
 import argparse
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import openpyxl                                                         # noqa: E402
+from openpyxl.worksheet._read_only import ReadOnlyWorksheet             # noqa: E402
 from init_batch import GRADING_DIR, course_code, default_root, domain   # noqa: E402
 
 # file type -> 02_work sub-folder (same names as check_batch.WORK_SUBDIRS)
@@ -50,7 +53,7 @@ def roster_keys(roster_dir: Path, course: str, batch: str) -> tuple[Path, set[st
     if not path.is_file():
         sys.exit(f"找不到學員名冊 {path}，無法判斷哪些檔案合規")
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
-    rows = wb.worksheets[0].iter_rows(values_only=True)
+    rows = cast(ReadOnlyWorksheet, wb.worksheets[0]).iter_rows(values_only=True)
     header = [str(h).strip() if h is not None else "" for h in next(rows, ())]
     if header[:4] != ROSTER_HEADERS:
         sys.exit(f"{name} 的表頭應為 {ROSTER_HEADERS}，實際為 {header[:4]}")
@@ -95,8 +98,8 @@ def archives(submissions: Path) -> list[Path]:
 
 def main():
     #--設定CLI
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="utf-8", errors="replace")
+    cast(io.TextIOWrapper, sys.stderr).reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description="Copy correctly filed submissions into 02_work for grading.")
     ap.add_argument("--root", default=None,
                     help="資料根目錄，例如 D:\\claude_data；省略時同 init_batch.py（local_config.json → 內建預設值）")

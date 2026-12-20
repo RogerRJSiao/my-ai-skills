@@ -36,6 +36,7 @@ Usage:
     python check_rubric.py --batch <yyyymm> --rubric D:\\path\\S06_excel_scoring_criteria_v2.xlsx
     python check_rubric.py --batch <yyyymm> --show-text
 """
+import io
 import re
 import ast
 import sys
@@ -44,6 +45,7 @@ import tomllib
 import datetime as dt
 import importlib.util
 from pathlib import Path
+from typing import cast
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 SKILL_DIR = SCRIPTS_DIR.parent
@@ -88,6 +90,8 @@ class Report:
 def load_module(name: str, path: Path):
     """Import one engine file on its own (it must not need kd_mcp)."""
     spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"無法載入 {path}")
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module   # dataclasses look their module up here
     spec.loader.exec_module(module)
@@ -244,12 +248,13 @@ def check_points(items: list[dict], builtin: dict, table: dict, md: str, rep: Re
 
 def cells_of(rng: str) -> set[str]:
     m = re.fullmatch(r"([A-Z]+)(\d+):([A-Z]+)(\d+)", rng)
+    assert m
     c1, r1, c2, r2 = m.group(1), int(m.group(2)), m.group(3), int(m.group(4))
     cols = [chr(c) for c in range(ord(c1), ord(c2) + 1)]   # single-letter columns are enough here
     return {f"{c}{r}" for c in cols for r in range(r1, r2 + 1)}
 
 
-def grab(text: str, pattern: str, group: int = 1):
+def grab(text: str | None, pattern: str, group: int = 1):
     m = re.search(pattern, text or "")
     return m.group(group) if m else None
 
@@ -415,8 +420,8 @@ def write_report(path: Path, rep: Report, rubric: Path | None, items: list[dict]
 # ── main ──────────────────────────────────────────────────────────────────
 
 def main():
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="utf-8", errors="replace")
+    cast(io.TextIOWrapper, sys.stderr).reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(
         description="Check scoring_checks.md and engine/ against the 評閱標準 xlsx.")
     ap.add_argument("--batch", required=True,

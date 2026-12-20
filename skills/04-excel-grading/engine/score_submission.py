@@ -159,7 +159,9 @@ def _score_grades(b: _Builder, g: dict | None, sheet_problem: str | None):
         return
 
     fp = g.get("freeze_panes")
-    want_col, want_row = re.fullmatch(r"([A-Z]+)(\d+)", FREEZE_CELL).groups()
+    want = re.fullmatch(r"([A-Z]+)(\d+)", FREEZE_CELL)
+    assert want
+    want_col, want_row = want.groups()
     m = re.fullmatch(r"([A-Z]+)(\d+)", fp or "")
     col_ok = bool(m) and m.group(1) == want_col
     row_ok = bool(m) and m.group(2) == want_row
@@ -262,7 +264,7 @@ def _score_grades(b: _Builder, g: dict | None, sheet_problem: str | None):
 # ── 考題3 / 考題4 ──────────────────────────────────────────────────────────
 
 def _chart_name(chart: dict) -> str:
-    types = chart.get("chart_types") or []
+    types: list[str] = chart.get("chart_types") or []
     return "＋".join(CHART_NAMES.get(t, t) for t in types) or "無法辨識的圖表"
 
 
@@ -308,6 +310,7 @@ def _score_vehicle(b: _Builder, chart: dict | None, raw: dict | None, chartex: i
         for code in codes:
             b.add(code, 0, *gate)
         return
+    assert chart is not None   #-- chart 為 None 時 _chart_gate 必回傳原因
 
     b.add("3.1", 5, "已建立動態的" + ("立體" if chart.get("is_3d") else "")
           + ("橫條圖。" if chart.get("bar_dir") == "bar" else "直條圖。")
@@ -367,6 +370,7 @@ def _score_general(b: _Builder, chart: dict | None, raw: dict | None, chartex: i
         for code in codes:
             b.add(code, 0, *gate)
         return
+    assert chart is not None   #-- chart 為 None 時 _chart_gate 必回傳原因
 
     b.add("4.1", 5, "已建立動態的雷達圖。" + ("" if raw_checked else _RAW_UNCHECKED), not raw_checked)
 

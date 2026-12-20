@@ -45,6 +45,7 @@ Usage:
     python build_all_report.py --batch 202609
     python build_all_report.py --root D:\\claude_data --batch 202609
 """
+import io
 import re
 import csv
 import sys
@@ -53,9 +54,13 @@ import hashlib
 import argparse
 import datetime as dt
 from pathlib import Path, PurePosixPath
+from typing import cast
 
 import openpyxl
+from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet._read_only import ReadOnlyWorksheet
+from openpyxl.worksheet.worksheet import Worksheet
 
 SUBJECTS = ("Excel", "Word", "PPT")
 ALLOWED_EXTS = ("docx", "xlsx", "pptx")
@@ -100,7 +105,7 @@ def report_name(course: str, batch: str, now: dt.datetime | None = None) -> str:
 def read_roster(path: Path) -> list[tuple]:
     """[(id, 姓名, 工號, 單位)] exactly as in the roster, in roster order."""
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
-    rows = wb.worksheets[0].iter_rows(values_only=True)
+    rows = cast(ReadOnlyWorksheet, wb.worksheets[0]).iter_rows(values_only=True)
     header = [str(h).strip() if h is not None else "" for h in next(rows, ())]
     if header[:4] != ROSTER_HEADERS:
         raise ValueError(f"{path.name} 的表頭應為 {ROSTER_HEADERS}，實際為 {header[:4]}")
@@ -168,7 +173,7 @@ def build_manifest(listing: Path, submissions: Path, course: str, roster: list[t
         local = submissions.joinpath(*rel) if rel else None
         sha = sha8(local) if local and local.is_file() else None
         try:
-            size = float(rec.get("檔案大小(KB)"))
+            size = float(rec.get("檔案大小(KB)"))   # pyright: ignore[reportArgumentType] -- None 時的 TypeError 由下方 except 處理
         except (TypeError, ValueError):
             size = None
         rows.append([i, cloud_path, "歸檔異常" if archive else None, name, emp_id, unit,
@@ -280,7 +285,8 @@ def subject_scores(results: Path, course: str, batch: str, subject: str):
     if "評分結果表" not in wb_f.sheetnames:
         return {}, path, [f"{path.name} 沒有活頁「評分結果表」，此科留空白"]
     ws_f, ws_v = wb_f["評分結果表"], wb_v["評分結果表"]
-    header = [str(c.value).strip() if c.value is not None else "" for c in ws_f[1]]
+    assert isinstance(ws_f, Worksheet) and isinstance(ws_v, Worksheet)
+    header = [str(c.value).strip() if c.value is not None else "" for c in cast("tuple[Cell | MergedCell, ...]", ws_f[1])]
     try:
         c_id, c_name = header.index("工號") + 1, header.index("姓名") + 1
         c_score = header.index("分數加總") + 1
@@ -380,8 +386,8 @@ def run():
     from init_batch import GRADING_DIR, course_code, default_root, domain
 
     #--設定CLI
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="utf-8", errors="replace")
+    cast(io.TextIOWrapper, sys.stderr).reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description="Build the 三科 學員檔案與成績計算 workbook of one batch.")
     ap.add_argument("--root", default=None,
                     help="資料根目錄，例如 D:\\claude_data；省略時同 init_batch.py（local_config.json → 內建預設值）")

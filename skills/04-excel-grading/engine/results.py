@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import openpyxl
+from openpyxl.worksheet.worksheet import Worksheet
 
 from kd_mcp.core.grading.models import PASS_SCORE, SUMMARY_LIMIT, GradeResult
 
@@ -132,6 +133,7 @@ def write_results(
     wb = openpyxl.load_workbook(base_workbook)
     _check_headers(wb)
     ws_d, ws_s = wb[DETAIL_SHEET], wb[SUMMARY_SHEET]
+    assert isinstance(ws_d, Worksheet) and isinstance(ws_s, Worksheet)
 
     replaced = []
     for result, _ in graded:

@@ -8,8 +8,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, asdict
 from pathlib import Path
+from typing import cast
 
 import openpyxl
+from openpyxl.worksheet._read_only import ReadOnlyWorksheet
 
 # Asset file names live in skills/04-excel-grading/skill.toml.
 
@@ -72,7 +74,7 @@ def read_rubric_file(path: str | Path) -> list[dict]:
 
     Expected columns: 大項 | 小項 | 評分標準 | 配分 | 額外加分配分 | ..."""
     wb = openpyxl.load_workbook(path, data_only=True, read_only=True)
-    ws = wb.worksheets[0]
+    ws = cast(ReadOnlyWorksheet, wb.worksheets[0])
     items = []
     for row in ws.iter_rows(min_row=2, values_only=True):
         if not row or row[1] is None:

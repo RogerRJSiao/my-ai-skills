@@ -23,12 +23,14 @@ Usage:
     python init_batch.py --root D:\\claude_data --batch 202609
     python init_batch.py --batch 202609 --dry-run
 """
+import io
 import sys
 import json
 import shutil
 import argparse
 import tomllib
 from pathlib import Path
+from typing import cast
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 ASSETS = SKILL_DIR / "assets"
@@ -104,8 +106,8 @@ def plan(dest: Path, force: bool):
 
 def main():
     #--設定CLI
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    sys.stderr.reconfigure(encoding="utf-8", errors="replace")   # sys.exit messages
+    cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="utf-8", errors="replace")
+    cast(io.TextIOWrapper, sys.stderr).reconfigure(encoding="utf-8", errors="replace")   # sys.exit messages
     ap = argparse.ArgumentParser(description="Create a grading batch folder from assets/.")
     ap.add_argument("--root", default=None,
                     help="資料根目錄，例如 D:\\claude_data（批次建在其下的 grading\\<domain>\\，不存在會自動建立）；"
