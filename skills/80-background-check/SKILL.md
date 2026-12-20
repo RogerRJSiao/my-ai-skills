@@ -63,6 +63,23 @@ cd skills/80-background-check
 第 4 步有來源失敗 (`registry_partial`) 時，一併回報哪個來源沒查到與原因。
 另外提醒使用者: 董事/監察人/經理人以姓名反查要自己到 findbiz 手動查 (`bg_6-2_report.md` 的「未自動查詢」有步驟)。
 
+### 用 bg_check.py 一步一步走 (MCP 或沒有檔案編輯權時)
+
+`scripts/bg_check.py` (MCP 工具 `background_person_check`) 把上面 6 步包成一個入口: 每次呼叫先存入傳進來的 `keywords`/`records`/`profile`，
+再依資料夾裡已有的檔案執行下一步，回傳 `stage` 與下一步需要的 `materials`。規則與上面相同，只是不用自己挑腳本:
+
+- `confirm_search`: 下一步會開 Chrome；先告訴使用者驗證碼要手動處理，再加 `--run-search` (MCP: `run_search=true`) 呼叫。
+- `need_keywords` → 傳 `keywords`；`stage2_done` → 再呼叫一次 (查公司登記、專利並 init)；
+  `need_verdicts` → 依 `materials.evidence` 傳 `records` (可分批)；`need_profile` → 傳 `profile`；
+  `has_errors` → 依 `errors` 修正再傳；`rendered`/`done` → 回報。
+- `--redo init` 會清掉已填的判定、`--redo render` 會在 `bg_profiles_fetched.json` 多一筆: 都要先問使用者。
+
+```powershell
+.venv\Scripts\python scripts/bg_check.py                                # 名單與每人的 next_step
+.venv\Scripts\python scripts/bg_check.py --item 1 --run-search
+.venv\Scripts\python scripts/bg_check.py --item 1 --data - < filled.json  # {"keywords"?, "records"?, "profile"?}
+```
+
 ## 遇到驗證碼或封鎖
 
 - 腳本偵測到驗證碼會在終端機印出「[暫停]」，請使用者在開啟的 Chrome 視窗手動完成，最多等 5 分鐘。**不要嘗試繞過或破解驗證。**

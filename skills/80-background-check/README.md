@@ -114,6 +114,10 @@ cd skills/80-background-check
 
 最簡單的用法是在 Claude Code 直接說: 「幫我查 input_people.csv 第 1 位的背景」，Claude 會一路做完，只有出現驗證碼時需要你在瀏覽器視窗處理。
 
+這些步驟也包成 MCP server `kd-background-check` 的一個工具 `background_person_check` (見 `mcp-server/README.md`)，給 Claude Desktop 等沒有終端機的客戶端用。
+它背後是 `scripts/bg_check.py`: 先存入 Claude 填的關鍵詞、判定或 profile (只能改 Claude 該填的欄位)，再依資料夾裡已有的檔案往下執行一步，
+並回傳下一步需要的資料；會開 Chrome 的 stage1/stage2 要加 `--run-search` 才執行。
+
 ### 範例: 新增一位並查詢
 
 以「姓名: 施小榮、職稱: 星辰科技 產品長」為例:
@@ -158,11 +162,14 @@ cd skills/80-background-check
 ├─ .gitignore                                       ← src/、output/ 的內容不進版控
 ├─ src/input_people.example.csv                     ← 查詢名單範例 (實際名單 input_people.csv 不進版控)
 ├─ references/stopwords.txt                         ← 關鍵詞統計時略過的詞
+├─ references/jieba_dict.txt.big                    ← jieba 繁體詞庫 (官方 extra_dict)
 ├─ scripts/
 │   ├─ bg_common.py                                 ← 路徑、名單、限速、瀏覽器、驗證碼偵測
 │   ├─ bg_01_search.py                              ← Bing stage1/stage2
 │   ├─ bg_02_registry.py                            ← 商工登記 API、TIPO 專利
-│   └─ bg_03_report.py                              ← bg_5-1_records.json/bg_5-1_profile.json 骨架、檢查、bg_6-2_report.md
+│   ├─ bg_03_report.py                              ← bg_5-1_records.json/bg_5-1_profile.json 骨架、檢查、bg_6-2_report.md
+│   ├─ bg_files.py                                  ← 列出名單與進度、讀寫各步驟的 JSON
+│   └─ bg_check.py                                  ← 存入 Claude 填的內容並往下走一步 (MCP 的 background_person_check 用)
 └─ output/
     ├─ <yyyymmdd>_<項次>_<姓名>/                    ← bg_1-1_… 到 bg_6-2_…，檔名的步驟編號就是執行順序
     ├─ bg_profiles_fetched.json                     ← 每次 render 加一筆 profile，開頭是寫入時刻 (舊的保留)
