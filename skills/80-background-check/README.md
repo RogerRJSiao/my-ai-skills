@@ -138,6 +138,40 @@ cd skills/80-background-check
 - 產品長、總監這類職務多半登記為經理人，不是公司負責人，所以公司登記常查無資料；要到 findbiz 手動查經理人。
 - 專利的申請人 (公司) 對得上已知線索，就能確認發明人是本人。
 
+### 實際測試
+
+2026-12-20 用兩位公眾人物各跑一次完整流程。
+
+#### 測試 1: 施振榮 (項次 1)
+
+![名單與 bg_profiles_fetched.json 裡的 profile](images/bg_check_11.png)
+
+stage1 統計出 top20 關鍵詞，stage2 依挑出的關鍵詞分四類搜尋:
+
+![stage1、top20 關鍵詞、stage2 搜尋結果](images/bg_check_12.png)
+
+公司登記 7 家、專利 6 筆；公司登記會混進同名的人，只有相符的公司寫進 profile:
+
+![公司登記與專利結果](images/bg_check_13.png)
+
+![profile、records 與報告](images/bg_check_14.png)
+
+#### 測試 2: Sam Altman (項次 3)
+
+在 Claude 桌面版透過 MCP 查詢: 25 筆紀錄判定為 24 筆相符、1 筆不確定；第一次存檔因摘要不到 100 字被擋下，補長後通過:
+
+![Claude 桌面版對話](images/bg_check_01.png)
+
+![stage1、top20 關鍵詞、stage2 搜尋結果](images/bg_check_02.png)
+
+公司登記與專利都是 0 筆 (不在台灣登記，屬正常):
+
+![公司登記與專利結果](images/bg_check_03.png)
+
+![profile、records 與報告](images/bg_check_04.png)
+
+![bg_profiles_fetched.json 新增的一筆與 Claude 的結果回報](images/bg_check_05.png)
+
 ## 已知限制
 
 - **董事/監察人/經理人以姓名反查**只有 findbiz 網頁提供，而 findbiz 的 Cloudflare 防火牆會封鎖自動化查詢 (實測: 送出查詢就被擋，而且之後同一個瀏覽器設定檔也會被擋)。所以只自動查「公司負責人」，其餘請手動到 [findbiz](https://findbiz.nat.gov.tw/fts/query/QueryBar/queryInit.do) 選「公司董事或監察人或經理人」查詢；`bg_6-2_report.md` 的「未自動查詢」會列出步驟。
