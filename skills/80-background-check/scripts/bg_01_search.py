@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import sync_playwright
 
 from bg_common import (
-    DELAY_PAGE, FILE_BG_STOPWORDS, BgError, display_name, find_person, launch_chrome, log,
+    DELAY_PAGE, FILE_BG_JIEBA_DICT, FILE_BG_STOPWORDS, BgError, display_name, find_person, launch_chrome, log,
     looks_blocked, now_iso, person_dir, polite_sleep, read_json, setup_stdout,
     wait_for_human, write_json, write_jsonl,
 )
@@ -165,6 +165,8 @@ def top_keywords(rows: list[dict], person: dict, n: int = TOP_KEYWORDS) -> list[
     """jieba 斷中文、英文另外切字，去掉停用詞、姓名本身、單字與純數字，取出現最多的 n 個。"""
     import jieba  # 載入字典要一兩秒，只有 stage1 用到
     jieba.setLogLevel(60)
+    if FILE_BG_JIEBA_DICT.exists():
+        jieba.set_dictionary(str(FILE_BG_JIEBA_DICT))
     stop = load_stopwords()
     names = {person["中文名"].lower(), *(w.lower() for w in re.split(r"[\s,.\-]+", person["英文名"]) if w)}
     names.discard("")

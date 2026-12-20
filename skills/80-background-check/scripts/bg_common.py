@@ -23,6 +23,8 @@ DIR_BG_REFERENCES = DIR_BG / "references"
 FILE_BG_PEOPLE = DIR_BG_SRC / "input_people.csv"
 FILE_BG_PEOPLE_EXAMPLE = DIR_BG_SRC / "input_people.example.csv"
 FILE_BG_STOPWORDS = DIR_BG_REFERENCES / "stopwords.txt"
+#--jieba 內建詞庫是簡體，繁體會被切成單字；改用官方 extra_dict/dict.txt.big（含繁體）
+FILE_BG_JIEBA_DICT = DIR_BG_REFERENCES / "jieba_dict.txt.big"
 #--Bing 用的瀏覽器設定檔（cookie 等）：放在 output/ 底下，不進版控；只給 Bing 用
 #--（findbiz 的防火牆會封鎖帶有舊 cookie 的設定檔，所以公司登記改用開放資料 API，不開瀏覽器）
 DIR_BG_BROWSER_PROFILE = DIR_BG_OUTPUT / ".browser_profile"
