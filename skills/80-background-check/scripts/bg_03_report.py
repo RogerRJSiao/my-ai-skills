@@ -89,7 +89,7 @@ def cmd_init(person: dict, overwrite: bool) -> dict:
         kw = out / "bg_1-2_keywords.json"
         asked_at = read_json(kw)["stage1_at"] if kw.exists() else now_iso()
         aliases = [person["英文名"]] if person["中文名"] and person["英文名"] else []
-        profile = {f: [] for f in PROFILE_FIELDS}
+        profile: dict = {f: [] for f in PROFILE_FIELDS}
         item = int(person["項次"]) if person["項次"].isdigit() else person["項次"]
         profile.update({"項次": item, "姓名": display_name(person), "別名": aliases,
                         "查詢日期時刻": asked_at})

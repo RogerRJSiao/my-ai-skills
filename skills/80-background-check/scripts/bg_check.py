@@ -164,11 +164,15 @@ def advance(person: dict, data: dict, *, run_search: bool, redo: str | None, fet
             return {**res, "stage": "need_keywords", "next_step": "keywords",
                     "materials": materials_keywords(person, out)}
         res["result"] = cmd_stage2(person, fetch=fetch_pages)
+        #--沒有資料夾時 cmd_stage2 已拋 BgError，走到這裡 out 必有值
+        assert out is not None
         if redo and (out / FILES["records"]).exists():
             res["note"] = "已經 init 過：新結果不會自動進 bg_5-1_records.json；要以 redo=init 重建（會清掉已填的判定，先問使用者）"
         return {**res, "stage": "stage2_done", "next_step": next_step(out)}
 
     if step == "keywords":
+        #--keywords 只會由 next_step 給出，而 out 為 None 時 next_step 回傳 stage1
+        assert out is not None
         return {**res, "stage": "need_keywords", "next_step": "keywords",
                 "materials": materials_keywords(person, out)}
 
@@ -185,14 +189,19 @@ def advance(person: dict, data: dict, *, run_search: bool, redo: str | None, fet
         res["init"] = cmd_init(person, overwrite=redo == "init")
         step = next_step(out)
 
+    #--verdicts、profile、done 只會由 next_step 給出（out 為 None 時回傳 stage1；redo=init 沒有資料夾時
+    #--cmd_init 已拋 BgError）；render 不在此列：redo=render 沒有資料夾時要讓 cmd_render 拋 BgError
     if step == "verdicts":
+        assert out is not None
         return {**res, "stage": "need_verdicts", "next_step": step, "materials": materials_verdicts(out, max_page_chars)}
     if step == "profile":
+        assert out is not None
         return {**res, "stage": "need_profile", "next_step": step, "materials": materials_profile(out)}
     if step == "render":
         r = cmd_render(person)
         return {**res, **r, "next_step": "render" if r["stage"] == "has_errors" else "done"}
     #--done：報告已存在，不重寫也不再加一筆到 bg_profiles_fetched.json
+    assert out is not None
     report = out / FILES["report"]
     if saved:
         res["note"] = ("報告已存在，剛存的內容還沒進 bg_6-2_report.md：要更新就以 redo=render 重跑"

@@ -6,6 +6,7 @@ bg_01_search.py、bg_02_registry.py、bg_03_report.py 都 import 這裡。
 from __future__ import annotations
 
 import csv
+import io
 import json
 import random
 import re
@@ -14,6 +15,7 @@ import sys
 import time
 from datetime import date, datetime
 from pathlib import Path
+from typing import cast
 
 #--命名：類型在前（DIR_／FILE_），再接用途
 DIR_BG = Path(__file__).resolve().parents[1]
@@ -53,7 +55,7 @@ def setup_stdout() -> None:
     """Windows 主控台預設 cp950，中文以外的字元（例如 ›、é）會印不出來；一律改成 UTF-8。"""
     for stream in (sys.stdout, sys.stderr):
         try:
-            stream.reconfigure(encoding="utf-8")
+            cast(io.TextIOWrapper, stream).reconfigure(encoding="utf-8")
         except (AttributeError, ValueError):
             pass
 
