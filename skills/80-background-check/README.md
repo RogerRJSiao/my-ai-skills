@@ -118,6 +118,42 @@ cd skills/80-background-check
 它背後是 `scripts/bg_check.py`: 先存入 Claude 填的關鍵詞、判定或 profile (只能改 Claude 該填的欄位)，再依資料夾裡已有的檔案往下執行一步，
 並回傳下一步需要的資料；會開 Chrome 的 stage1/stage2 要加 `--run-search` 才執行。
 
+透過 MCP 呼叫的流程 (每次呼叫依回傳的 `stage` 決定下一步帶什麼參數)。MCP 端的檔案都在 `mcp-server/src/kd_mcp/` 底下:
+
+| 檔案 | 作用 |
+|---|---|
+| `servers/background_check/server.py` | 建立 `kd-background-check` server，工具前綴 `background_person`，指到本 skill 資料夾 |
+| `servers/background_check/__main__.py` | 啟動入口 (`python -m kd_mcp.servers.background_check`) |
+| `toolkits/background_check.py` | 定義工具 `background_person_check`，把參數轉成 `bg_check.py` 的命令列，`keywords`/`records`/`profile` 用 stdin 傳 |
+| `core/skill_runner.py` | 用本 skill 的 `.venv` 開子行程執行 `scripts/bg_check.py`，讀回 JSON |
+
+每次呼叫經過的檔案:
+
+```mermaid
+flowchart LR
+    S["Claude<br/>(MCP 客戶端)"] -- "background_person_check" --> T["servers/background_check/server.py<br/>toolkits/background_check.py"]
+    T -- "core/skill_runner.py<br/>本 skill 的 .venv" --> U["scripts/bg_check.py<br/>呼叫 bg_01/02/03 的步驟"]
+    U -. "JSON: stage、materials" .-> S
+```
+
+依回傳的 `stage` 往下走:
+
+```mermaid
+flowchart TD
+    A["background_person_check()<br/>列出名單與每人的 next_step"] --> B["background_person_check(item, ...)<br/>先存入帶來的參數，再往下走一步"]
+    B --> C{"回傳的 stage"}
+    C -- confirm_search --> D["告知使用者會開 Chrome、驗證碼要手動處理<br/>→ 帶 run_search=true 呼叫"]
+    C -- need_keywords --> E["依 top20 與已知線索，四類各挑 1-3 個詞<br/>→ 帶 keywords 呼叫"]
+    C -- stage2_done --> F["再呼叫一次<br/>查公司登記與專利，建立 records 骨架"]
+    C -- need_verdicts --> G["依 materials.evidence 逐筆判定與寫摘要<br/>→ 帶 records 呼叫 (可分批)"]
+    C -- need_profile --> H["只用相符資料整理 profile<br/>→ 帶 profile 呼叫"]
+    C -- has_errors --> I["依 errors 修正<br/>→ 帶 records / profile 再呼叫"]
+    D & E & F & G & H & I --> B
+    C -- "rendered / done" --> J["回報判定筆數、profile 重點、報告路徑"]
+```
+
+`redo` 可以重跑某一步；`redo="init"` 會清掉已填的判定、`redo="render"` 會在 `bg_profiles_fetched.json` 多一筆，都要先問使用者。
+
 ### 範例: 新增一位並查詢
 
 以「姓名: 施小榮、職稱: 星辰科技 產品長」為例:
