@@ -38,7 +38,7 @@ from pathlib import Path
 #--路徑、欄位、範本對應與驗證函式都由 dx_source_check.py 提供（同一個 scripts/ 資料夾）
 from dx_source_check import (
     DIR_DX, DIR_ROOT, DIR_DX_OUTPUT, DIR_DX_SRC, DIR_WRITE, DIR_WRITE_GENERATED,
-    FILE_DX_PLAN, FILE_DX_SPEAKER, JOB_MAP, FIELDS_SHARED, FIELDS_REQUIRED, HTML_TEMPLATES, ROLES_DX_SRC,
+    FILE_DX_PLAN, FILE_DX_SPEAKER, JOB_MAP, FIELDS_SHARED, FIELDS_REQUIRED, HTML_TEMPLATES,
     SourceError,
     check_copy_matches_session, check_copy_matches_speaker, check_copy_style, check_html_template,
     copy_path_for, count_chars, ensure_plan_writable, find_session, format_speaker, list_src_files,
@@ -526,6 +526,13 @@ def gather_materials(row: dict) -> dict:
 def prepare(session: str, fields: dict, overwrite: bool = False) -> dict:
     row = find_session(load_plan()[0], session)
     res: dict = {"session": row["場次"], "video_title": row["影片全名"]}
+
+    #--0. 已備存的場次：素材已搬走，不再產生摘要、不加檢查次數、不建文案草稿
+    if row["文案歸檔位置"]:
+        res.update(stage="archived", errors=[
+            f"場次 {row['場次']} 已備存到 {row['文案歸檔位置']}（output/ 底下），素材已搬走；"
+            "要重做請把備存資料夾的 src/ 搬回 src/，並清空規劃表的「文案歸檔位置」。"])
+        return res
 
     #--1. 歷次摘要：今天還沒產生過才產生
     latest = latest_output("history_*.md")
