@@ -27,12 +27,12 @@ mail (see that skill's SKILL.md and references/copy_style.md). Two tools:
 
 {prefix}_copywriting_prepare(session, video_desc?, tags?, topic_intro_v1?, topic_intro_v2?,
 overwrite=false): checks every source (plan_workshops.csv row, transcript,
-handout, speaker.example.json, 15-mail-write templates), creates today's
+handout, speaker.json, 15-mail-write templates), creates today's
 history summary if missing, creates output/copy_<yyyymmdd>.json if missing,
 writes the copy fields you pass, and renders the mail preview
 (output/copy_<yyyymmdd>.md, returned as preview_md). Fields that already have
 content are kept unless overwrite=true (listed in kept_existing). speaker /
-speaker_bio always come from speaker.example.json — they are not parameters.
+speaker_bio always come from src/speaker.json — they are not parameters.
 Each call adds 1 to the session's 原檔檢查次數 in the plan.
 stage: archived (session already published and archived; nothing was
 changed) | checks_failed (fix sources first) | need_fields (`materials` then

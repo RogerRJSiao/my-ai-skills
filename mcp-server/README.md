@@ -111,7 +111,7 @@ server 不呼叫任何 AI 服務。
 
 | Tool | 用途 | 會寫檔？ |
 |---|---|---|
-| `dx_copywriting_prepare` | 檢查來源 → 今天沒有歷次摘要就產生 → 沒有文案 JSON 就建立 → 寫入傳入的 `video_desc`／`tags`／`topic_intro_v1`／`topic_intro_v2`（已有內容的欄位不覆蓋，`overwrite=true` 才覆蓋；`speaker`／`speaker_bio` 一律從 `speaker.example.json` 帶入）→ 產生電郵內文預覽。還有欄位沒寫時，`materials` 附上風格指南、逐字稿、講義、講者與最近幾集範例 | 是（`output/history_*.md`、`copy_*.json`、`copy_*.md`；規劃表「原檔檢查次數」每次呼叫 +1） |
+| `dx_copywriting_prepare` | 檢查來源 → 今天沒有歷次摘要就產生 → 沒有文案 JSON 就建立 → 寫入傳入的 `video_desc`／`tags`／`topic_intro_v1`／`topic_intro_v2`（已有內容的欄位不覆蓋，`overwrite=true` 才覆蓋；`speaker`／`speaker_bio` 一律從 `src/speaker.json` 帶入）→ 產生電郵內文預覽。還有欄位沒寫時，`materials` 附上風格指南、逐字稿、講義、講者與最近幾集範例 | 是（`output/history_*.md`、`copy_*.json`、`copy_*.md`；規劃表「原檔檢查次數」每次呼叫 +1） |
 | `dx_copywriting_publish` | 文案不完整、有字數／標籤警告、來源檢查失敗或該場已備存時擋下（`stage="blocked"`）；否則產生 15 的 `jobs/generated/dx_copywriter_v1/v2.json` → 一封一封建草稿 → **兩封都建好才備存**到 `output/dx_copy_<時戳>/`。一封失敗就停、不備存（`stage="draft_failed"`，`archive.drafts_created` 列出已建好的），重試用 `only="v1"`／`"v2"` 只建缺的那封。`dry_run=true`（預設）整個流程預覽一遍，不建草稿、不寫 job、不搬檔 | 是（`dry_run=false` 時：Outlook 草稿、generated job、規劃表「文案生成次數」+1 與「文案歸檔位置」、搬檔） |
 
 `dx_copywriting_prepare` 回傳 `stage`：`archived`（該場已備存，什麼都不改）／`checks_failed` → `need_fields` → `has_errors`／`has_warnings` → `ready`；
