@@ -26,7 +26,7 @@ description: 數位開箱日 Office Hour 的文案產生器：讀 10-mail-read �
 2. 第 0 步 `context --session <場次>`：`output/` 已經有 history 檔、而且是今天產生的就略過，不要重複產生。
 3. 第 1 步 `dx_source_check.py --session <場次>`：有 `[FAIL]` 才停下來，請使用者補檔；只有 `[WARN]` 照常往下。
 4. 第 2 步讀素材、第 3 步填 `output/copy_<yyyymmdd>.json` 的空欄位（`video_desc`、`tags`、`topic_intro_v1`、`topic_intro_v2`）。
-   **已經有內容的欄位不要覆蓋**；使用者說「重寫」才整份重寫。`speaker`、`speaker_bio` 空白時重跑第 1 步不會補（檔案已存在），改用 `format_speaker` 的規則照 `speaker.example.json` 填。
+   **已經有內容的欄位不要覆蓋**；使用者說「重寫」才整份重寫。`speaker`、`speaker_bio` 空白時重跑第 1 步不會補（檔案已存在），改用 `format_speaker` 的規則照 `speaker.json` 填。
 5. `dx_source_check.py --copy output/copy_<yyyymmdd>.json`（不加 `--session`，避免檢查次數多加）：有 `[WARN]` 就自己改到沒有警告，最多改兩輪。
 6. `dx_mail_copy.py preview output/copy_<yyyymmdd>.json --session <場次>`，產生電郵內文 MD。
 7. 回報：四個欄位的內容與字數、素材之間說法不一致而沒寫進去的地方、MD 的路徑。**到這裡停下來**，等使用者確認後才做第 4 步 `apply`、第 5 步建草稿。
@@ -63,15 +63,15 @@ python scripts/dx_source_check.py --session 3
 | 10-mail-read 的郵件檔（kd01 底下最新的 `.md`） | 一份都沒有（取資料夾裡最新的一份，不檢查新舊） |
 | 第 0 步的歷次摘要（加 `--session` 才檢查；`output/` 最新的 `history_*.md`） | 一份都沒有（請先做第 0 步） |
 | 場次規劃表 `src/plan_workshops.csv` | 不存在、不是 UTF-8／Big5、缺欄位 |
-| 主講者 `src/speaker.example.json`（不需要 `--session`） | 不存在、JSON 壞掉、最外層不是物件、`full_name`／`job_title` 空白、`nick_name` 不是字串、`experiences` 不是字串清單 |
+| 主講者 `src/speaker.json`（不需要 `--session`） | 不存在、JSON 壞掉、最外層不是物件、`full_name`／`job_title` 空白、`nick_name` 不是字串、`experiences` 不是字串清單 |
 | 該場（加 `--session` 才檢查） | 找不到或重複、必填欄位空白、預定日期看不懂、線上同步不是 `Y` 或空白 |
 | 該場的逐字稿、講義（見第 2 步） | 逐字稿不存在；講義有填檔名卻不存在（沒填檔名又沒有 `handout.md` 只算略過） |
 | 15-mail-write 的範本 job（`dx_promotion_v1/v2.json`） | 不存在、JSON 壞掉、沒有 `params`、`script` 指到的腳本不存在 |
 | 15-mail-write 的 HTML 模板（`templates/temp_dx_promnotion_v1/v2.html`） | 不存在、不是 UTF-8、沒有 `<html>`、沒有任何 `{{...}}` 佔位符 |
-| 文案 JSON（加 `--copy output/copy_xxx.json` 才檢查） | 缺必填欄位、`date` 不是 `yyyy-mm-dd`、和該場的預定日期不同、`speaker` 沒有包含 `speaker.example.json` 的 `full_name`、`speaker_bio` 沒有包含 `job_title` |
+| 文案 JSON（加 `--copy output/copy_xxx.json` 才檢查） | 缺必填欄位、`date` 不是 `yyyy-mm-dd`、和該場的預定日期不同、`speaker` 沒有包含 `speaker.json` 的 `full_name`、`speaker_bio` 沒有包含 `job_title` |
 
 有指定 `--session` 且找到該場時，回寫規劃表該場：「原檔檢查次數」+1；「歷次電郵檔名」填入第 0 步產生的 history 檔名（`output/` 有好幾份時取最新的一份，和原本的值不同才改）。
-同時建立文案草稿 `output/copy_<預定日期 yyyymmdd>.json`（給第 4 步 `apply` 用，再交給 15-mail-write）：`date`、`video_title`、`speaker`、`speaker_bio`（`job_title` 接 `experiences` 前兩項）由規劃表與 `speaker.example.json` 帶入，其他欄位留空；檔案已存在就不覆蓋。
+同時建立文案草稿 `output/copy_<預定日期 yyyymmdd>.json`（給第 4 步 `apply` 用，再交給 15-mail-write）：`date`、`video_title`、`speaker`、`speaker_bio`（`job_title` 接 `experiences` 前兩項）由規劃表與 `speaker.json` 帶入，其他欄位留空；檔案已存在就不覆蓋。
 `dx_mail_copy.py` 的 `apply`／`archive` 也會呼叫同一套檢查，失敗時只印出原因，不會產出任何檔案。
 
 ### 2. 讀這次的場次資料與素材（`src/`）
@@ -79,7 +79,7 @@ python scripts/dx_source_check.py --session 3
 | 檔案 | 必有 | 內容與用途 |
 |---|---|---|
 | `plan_workshops.csv` | 是 | 場次規劃表（沒有時請使用者從 `plan_workshops.example.csv` 複製一份來填），一列一場，跨集共用（archive 不會搬走）。欄位：場次、預定日期、活動種類、活動全名、地點、線上同步、主辦者、影片全名、逐字稿檔名、講義文字檔名、歷次電郵檔名、原檔檢查次數、文案生成次數、文案歸檔位置。日期、地點、影片名稱以這份為準 |
-| `speaker.example.json` | 是 | 這一集的主講者，只有一位，每集直接改這份（`speaker.json` 已不再讀取）。欄位：`full_name`、`nick_name`（可空）、`job_title`、`experiences`（字串清單，最重要的排前面）。`speaker`／`speaker_bio` 以這份為準 |
+| `speaker.json` | 是 | 這一集的主講者，只有一位，每集改這份（不進版控；沒有時請使用者從 `speaker.example.json` 複製一份來填，範本本身不改）。欄位：`full_name`、`nick_name`（可空）、`job_title`、`experiences`（字串清單，最重要的排前面）。`speaker`／`speaker_bio` 以這份為準 |
 | 影片逐字稿 | 是 | 檔名看該場的「逐字稿檔名」，空白時是 `transcript.md`。影片簡介、標籤、活動說明的主要依據 |
 | 影片講義文字 | 選填 | 檔名看該場的「講義文字檔名」，空白時是 `handout.md`。補充重點與用詞 |
 
@@ -87,6 +87,35 @@ python scripts/dx_source_check.py --session 3
 - 第 1 步有失敗就停下來，請使用者補檔或改規劃表。不要自己上網找主題。
 - 「歷次電郵檔名」「原檔檢查次數」「文案生成次數」「文案歸檔位置」由腳本回寫，不要手動改，也不要拿來寫文案。
 - 規劃表與逐字稿說法不一致時（例如影片名稱），以規劃表為準，並提醒使用者。
+
+#### 新增場次
+
+新一集還不在規劃表時（第 1 步回報「找不到場次」），用 `add-session` 加一列，不要手動編輯 CSV：
+
+```powershell
+python scripts/dx_mail_copy.py add-session --session Y27_01 --date 2027-01-07 --title "活動全名" --video "影片全名" --dry-run
+python scripts/dx_mail_copy.py add-session --session Y27_01 --date 2027-01-07 --title "活動全名" --video "影片全名"
+```
+
+- 場次、預定日期、活動全名、影片全名向使用者確認，不要自己編；活動種類、地點、線上同步、主辦者沒說就沿用最後一場（`--kind`、`--place`、`--online Y|N`、`--host` 可改）。
+- 先 `--dry-run` 給使用者看會新增的那一列，確認後才寫入。場次已存在時不會新增。
+- `plan_workshops.csv` 不存在時會照範例的欄位建一份（這時活動種類、地點、主辦者要給）。
+- 講者也要換時，接著做下面的「從背景調查帶入主講者」或請使用者改 `speaker.json`，再跑第 1 步。
+
+#### 從背景調查帶入主講者（使用者要求時才做）
+
+使用者說「講者用背景調查的資料」時，從 80-background-check 的 `output/bg_profiles_fetched.json` 產生 `speaker.json` 的草稿：
+
+```powershell
+python scripts/dx_mail_copy.py speaker-from-bg --name "Sam Altman"   # 省略 --name 時用 speaker.json 目前的 full_name
+```
+
+- 以姓名比對 profile 的「姓名」與「別名」，取最新一筆；同一姓名對到多個項次時會報錯，請使用者確認是哪一位，不要自己挑。
+- 回傳的 `draft` 只是照欄位搬過來：`job_title` 是現職第一項，`experiences` 是其餘現職、經歷、學歷。依下列規則整理後，**和 `current` 並列給使用者確認，確認後才寫入 `speaker.json`**（`speaker.example.json` 是範本，不要改）：
+  - `job_title` 縮成一個職稱（例如「OpenAI 共同創辦人暨執行長（2019年起…）」→「OpenAI 執行長」），只刪字，不加 profile 沒有的內容。
+  - `experiences` 挑和這一集主題相關的排前面（`speaker_bio` 只取前兩項），括號裡的年份細節可刪；背景調查回報要再確認的項目不要放。
+  - `full_name` 用 `--name` 給的寫法；profile 沒有暱稱，`nick_name` 保留 `current` 的值或留空。
+- 寫入後重跑第 1 步檢查。已經建立的 `output/copy_<yyyymmdd>.json` 不會自動更新講者欄位，`speaker` 不含新的 `full_name` 時 `apply` 會擋下，請使用者決定是否覆蓋。
 
 ### 3. 寫文案
 
@@ -112,8 +141,8 @@ python scripts/dx_source_check.py --session 3
 |---|---|
 | `date` | 該場的「預定日期」，轉成 `yyyy-mm-dd`；`apply` 會檢查兩者相同 |
 | `video_title` | 該場的「影片全名」，照原文 |
-| `speaker` | 程式從 `src/speaker.example.json` 自動帶入（`format_speaker`）：有 `nick_name` 寫成「`full_name` (`nick_name`)」，沒有就只寫 `full_name`；`apply` 會檢查有包含 `full_name`。不要手動改寫 |
-| `speaker_bio` | 程式從 `src/speaker.example.json` 自動帶入：`job_title`，接 `experiences` 前兩項，以「、」串成一行；要換哪幾項，請使用者調整 `experiences` 的順序，不要自己改寫或美化。`apply` 會檢查有包含 `job_title` |
+| `speaker` | 程式從 `src/speaker.json` 自動帶入（`format_speaker`）：有 `nick_name` 寫成「`full_name` (`nick_name`)」，沒有就只寫 `full_name`；`apply` 會檢查有包含 `full_name`。不要手動改寫 |
+| `speaker_bio` | 程式從 `src/speaker.json` 自動帶入：`job_title`，接 `experiences` 前兩項，以「、」串成一行；要換哪幾項，請使用者調整 `experiences` 的順序，不要自己改寫或美化。`apply` 會檢查有包含 `job_title` |
 | `video_desc` | 約 200 字（180–220），繁體中文、台灣用語，只取材自逐字稿與講義。四步：開頭（痛點或提問）→ 講者做了什麼（具體做法、工具名）→ 整理成框架或數字 → 收尾（讓人想報名、想看）。可以像 2026-12-18 那集一樣加 2–4 個 emoji 小標條列，但不要每集都這樣 |
 | `tags` | 3–5 個，`#` 開頭、空白分隔、標籤內不留空白；要有影片中提到的主題詞與技術詞，中英混用沒關係，盡量沿用歷次已出現過的標籤（例如 `#VibeCoding`、`#AIAgent`），方便同仁搜尋 |
 | `topic_intro_v1` | C 期風格，一句話約 34 字（30–40）：痛點提問，接「這次的影片／這集帶你看…」，不用「這週將放映」開頭 |
@@ -189,5 +218,5 @@ python scripts/dx_mail_copy.py archive --session 3
 
 ## 注意
 
-- 信件內容與收件者是公司內部資料，不要存進 memory。`src/`（含 `plan_workshops.csv`）與 `output/` 都不進版控；`src/speaker.example.json` 例外，會進版控。
+- 信件內容與收件者是公司內部資料，不要存進 memory。`src/`（含 `plan_workshops.csv`）與 `output/` 都不進版控；`src/` 只有 `README.md` 與兩個範例檔（`plan_workshops.example.csv`、`speaker.example.json`）進版控。
 - 不要修改 15-mail-write 的 `jobs/dx_promotion_v1.json`／`v2.json`，它們是範本；本 skill 只寫 `jobs/generated/`。

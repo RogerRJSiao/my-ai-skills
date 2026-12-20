@@ -3,7 +3,7 @@
 依 2026 年放映的 29 集通知信（`output/history_*.md`）歸納，以 B、C 兩期的風格為基礎。
 寫 `output/copy_<yyyymmdd>.json` 時照這份寫，`dx_source_check.py --copy` 和 `dx_mail_copy.py apply`／`preview` 會用同樣的規則檢查字數與標籤（不符合只提醒，不擋流程）。
 
-素材只用 `src/` 裡該場的逐字稿（`transcript.md`）與講義（`handout.md`），講者只用 `src/speaker.example.json`，不要上網找、不要自己補。
+素材只用 `src/` 裡該場的逐字稿（`transcript.md`）與講義（`handout.md`），講者只用 `src/speaker.json`，不要上網找、不要自己補（這份可以由使用者確認後，從 80-background-check 的查詢結果帶入，見 SKILL.md 第 2 步）。
 
 ## 字數怎麼算
 
@@ -61,7 +61,7 @@
 
 ### 講者 `speaker`、`speaker_bio`
 
-由程式從 `src/speaker.example.json` 帶入（`dx_source_check.format_speaker`），不要手動改寫：
+由程式從 `src/speaker.json` 帶入（`dx_source_check.format_speaker`），不要手動改寫：
 
 - `speaker`：有 `nick_name` 寫成「`full_name` (`nick_name`)」，沒有就只寫 `full_name`。
 - `speaker_bio`：`job_title`，接 `experiences` 的前兩項，以「、」串成一行。要換經歷就調整 `experiences` 的順序。

@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import cast
 
 #--命名：類型在前（DIR_／FILE_／JOB_／HTML_／FIELDS_／ROLES_／IGNORE_），再接所屬與用途
-#--所屬：DX = 90-dx-copywriter、READ = 10-mail-read、WRITE = 15-mail-write
+#--所屬：DX = 90-dx-copywriter、READ = 10-mail-read、WRITE = 15-mail-write、BG = 80-background-check
 DIR_DX = Path(__file__).resolve().parents[1]
 DIR_ROOT = DIR_DX.parent
 DIR_DX_SRC = DIR_DX / "src"
@@ -33,6 +33,9 @@ DIR_WRITE_JOBS = DIR_WRITE / "jobs"
 DIR_WRITE_GENERATED = DIR_WRITE_JOBS / "generated"
 DIR_WRITE_SCRIPTS = DIR_WRITE / "scripts"
 DIR_WRITE_TEMPLATES = DIR_WRITE / "templates"
+
+#--80 的背景調查結果：只讀這一份（80 的 README 指定給其他 skill 讀的檔案），不讀各人資料夾裡的 bg_* 檔
+FILE_BG_PROFILES = DIR_ROOT / "80-background-check" / "output" / "bg_profiles_fetched.json"
 
 #--文案 JSON 欄位：v1/v2 共用欄位；必填 = 共用欄位 + 兩個版本各自的活動說明
 FIELDS_SHARED = ["date", "video_title", "speaker", "speaker_bio", "video_desc", "tags"]
@@ -73,15 +76,17 @@ ROLES_DX_SRC = {
     "handout": ("影片講義文字", "講義文字檔名", "handout.md", False),
 }
 
-#--主講者：一集一位，直接讀 src/speaker.example.json（每集改這份；它會進版控，archive 不搬、只備存副本）
+#--主講者：一集一位，讀 src/speaker.json（每集改這份；不進版控，archive 不搬、只備存副本）
+#--speaker.example.json 是格式範本（進版控），程式不讀；第一次使用時複製成 speaker.json
 #--nick_name 可以是空字串，experiences 是字串清單（可以是空清單），其他兩個欄位必填
 #--speaker／speaker_bio 由 format_speaker() 產生：簡介 = job_title + experiences 前 SPEAKER_BIO_EXPERIENCES 項
-FILE_DX_SPEAKER = DIR_DX_SRC / "speaker.example.json"
+FILE_DX_SPEAKER = DIR_DX_SRC / "speaker.json"
+FILE_DX_SPEAKER_EXAMPLE = DIR_DX_SRC / "speaker.example.json"
 FIELDS_SPEAKER_REQUIRED = ["full_name", "job_title"]
 SPEAKER_BIO_EXPERIENCES = 2
 
 #--src/ 裡不算主題素材的檔案（不檢查、archive 也不搬）
-IGNORE_DX_SRC = {"README.md", ".gitkeep", "plan_workshops.example.csv", "speaker.example.json"}
+IGNORE_DX_SRC = {"README.md", ".gitkeep", "plan_workshops.example.csv", "speaker.example.json", "speaker.json"}
 
 
 class SourceError(Exception):
@@ -185,9 +190,11 @@ def session_files(row: dict) -> dict[str, Path]:
 
 
 def load_speaker() -> dict:
-    #--speaker.example.json 要存在、是一個物件（只存一位主講者），四個欄位型別正確
+    #--speaker.json 要存在、是一個物件（只存一位主講者），四個欄位型別正確
     if not FILE_DX_SPEAKER.is_file():
-        raise SourceError(f"找不到主講者資料：{FILE_DX_SPEAKER}")
+        raise SourceError(f"找不到主講者資料：{FILE_DX_SPEAKER}\n"
+                          f"請把 {FILE_DX_SPEAKER_EXAMPLE.name} 複製成 {FILE_DX_SPEAKER.name} 再改成這一集的講者"
+                          "（講者查過 80-background-check 時，可用 dx_mail_copy.py speaker-from-bg 產生草稿）。")
     try:
         data = json.loads(FILE_DX_SPEAKER.read_text(encoding="utf-8-sig"))
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
@@ -235,6 +242,46 @@ def update_plan(session: str, **changes: str) -> dict:
     except PermissionError as e:
         raise SourceError(f"場次規劃表無法寫入，請先在 Excel 關閉：{FILE_DX_PLAN}") from e
     return row
+
+def add_plan_session(values: dict, dry_run: bool = False) -> dict:
+    #--在規劃表最後加一列新場次，保留原本的欄位順序與編碼；規劃表不存在時照範例的欄位建一份（UTF-8 含 BOM）
+    #--  活動種類、地點、線上同步、主辦者沒給時沿用最後一場；逐字稿、講義檔名沒給時用預設檔名
+    #--  由腳本回寫的欄位：兩個次數填 0，歷次電郵檔名、文案歸檔位置留空
+    if FILE_DX_PLAN.is_file():
+        rows, fieldnames, enc = load_plan()
+    else:
+        rows, fieldnames, enc = [], FIELDS_PLAN, "utf-8-sig"
+    session = values["場次"].strip()
+    #--01 與 1 視為同一場（和 find_session 相同）
+    def norm(s: str) -> str:
+        return str(int(s)) if s.isdigit() else s
+
+    if any(norm(r["場次"]) == norm(session) for r in rows):
+        raise SourceError(f"場次規劃表已經有場次「{session}」，不重複新增")
+    last = rows[-1] if rows else {}
+    row = {f: "" for f in fieldnames}
+    #--有給就用（線上同步給空字串代表沒有線上同步），沒給（None）才沿用最後一場
+    for f in ("活動種類", "地點", "線上同步", "主辦者"):
+        row[f] = values[f].strip() if values.get(f) is not None else last.get(f, "")
+    for role, (_, column, default, _) in ROLES_DX_SRC.items():
+        row[column] = (values.get(column) or "").strip() or default
+    row.update({"場次": session, "預定日期": parse_plan_date(values["預定日期"]).isoformat(),
+                "活動全名": values["活動全名"].strip(), "影片全名": values["影片全名"].strip(),
+                "原檔檢查次數": "0", "文案生成次數": "0"})
+    #--新的這一列要能通過 find_session 的檢查（必填欄位、日期、線上同步）
+    find_session([row], session)
+    if not dry_run:
+        if FILE_DX_PLAN.is_file():
+            ensure_plan_writable()
+        try:
+            with FILE_DX_PLAN.open("w", encoding=enc, newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerows([*rows, row])
+        except PermissionError as e:
+            raise SourceError(f"場次規劃表無法寫入，請先在 Excel 關閉：{FILE_DX_PLAN}") from e
+    return row
+
 
 #--3. 15-mail-write 的範本 job
 def load_template_job(template_name: str) -> dict:
@@ -318,6 +365,42 @@ def format_speaker(speaker: dict) -> tuple[str, str]:
     return name, bio
 
 
+def load_bg_profile(name: str) -> dict:
+    #--從 bg_profiles_fetched.json 找這個人最新的 profile：
+    #--  姓名或別名等於 name（英文不分大小寫）；同一人可能有多筆（重新查詢、重跑 render），取寫入時刻最大的
+    #--  同一姓名出現在多個項次時可能是不同的人，不猜，列出來請使用者確認
+    if not FILE_BG_PROFILES.is_file():
+        raise SourceError(f"找不到背景調查結果：{FILE_BG_PROFILES}\n"
+                          "請先在 80-background-check 查詢這位講者。")
+    try:
+        rows = json.loads(FILE_BG_PROFILES.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        raise SourceError(f"背景調查結果不是 UTF-8 的合法 JSON：{FILE_BG_PROFILES}（{e}）") from e
+    key = name.strip().casefold()
+    found = [p for p in rows if isinstance(p, dict)
+             and key in (str(n).strip().casefold() for n in [p.get("姓名", ""), *p.get("別名", [])])]
+    if not found:
+        raise SourceError(f"背景調查結果裡沒有「{name}」（比對姓名與別名）：{FILE_BG_PROFILES}")
+    people = sorted({(str(p.get("項次")), p.get("姓名", "")) for p in found})
+    if len(people) > 1:
+        listed = "、".join(f"項次 {i} {n}" for i, n in people)
+        raise SourceError(f"「{name}」對到多位：{listed}；可能是同名的不同人，請確認後改用更完整的姓名")
+    return max(found, key=lambda p: p.get("寫入時刻", ""))
+
+
+def draft_speaker_from_bg(profile: dict, name: str) -> dict:
+    #--把 profile 照欄位搬成主講者資料的草稿，不改寫內容（縮短職稱、挑經歷由 Claude 做，使用者確認後才寫入）：
+    #--  full_name：用呼叫時給的姓名（使用者想在信裡呈現的寫法）；profile 沒有暱稱，nick_name 留空
+    #--  job_title：現職第一項；experiences：其餘現職、經歷、學歷依序接在一起
+    current = [str(x) for x in profile.get("現職", [])]
+    return {
+        "full_name": name.strip(),
+        "nick_name": "",
+        "job_title": current[0] if current else "",
+        "experiences": current[1:] + [str(x) for x in profile.get("經歷", []) + profile.get("學歷", [])],
+    }
+
+
 def check_copy_matches_speaker(data: dict, speaker: dict) -> None:
     #--文案的講者要包含主講者資料的全名、簡介要包含職稱，避免拿錯講者的文案
     if speaker["full_name"] not in data["speaker"]:
@@ -375,7 +458,7 @@ def copy_path_for(row: dict) -> Path:
 
 
 def write_copy_draft(row: dict) -> Path | None:
-    #--依規劃表該列與 speaker.example.json 建立文案 JSON 草稿；已存在就不動（可能已經寫好文案），回傳 None
+    #--依規劃表該列與 speaker.json 建立文案 JSON 草稿；已存在就不動（可能已經寫好文案），回傳 None
     #--能從資料直接帶的欄位先填好，其餘留空給 Claude 寫；留空的必填欄位會讓 load_copy／apply 擋下
     path = copy_path_for(row)
     if path.exists():
@@ -500,7 +583,7 @@ def run_checks(copy_path: Path | None = None, session: str | None = None) -> lis
         except SourceError as e:
             fail("html_template", str(e))
 
-    #--5. 文案 JSON：有給才檢查；有指定場次時日期要對得上，講者要對得上 speaker.example.json
+    #--5. 文案 JSON：有給才檢查；有指定場次時日期要對得上，講者要對得上 speaker.json
     if copy_path is not None:
         try:
             data = load_copy(copy_path)

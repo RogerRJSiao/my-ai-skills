@@ -9,7 +9,7 @@
 
 文案由 Claude 撰寫，規則寫在 [SKILL.md](SKILL.md)。兩支腳本本身不呼叫 Outlook（只有 `dx_mail_copy.py publish` 會透過 15-mail-write 的 `run_jobs.py` 建草稿）：
 
-- `scripts/dx_source_check.py`：驗證資料來源（郵件檔、場次規劃表與該場的逐字稿／講義、主講者 `speaker.example.json`、15 的範本 job 與 HTML 模板、文案 JSON），可單獨執行。
+- `scripts/dx_source_check.py`：驗證資料來源（郵件檔、場次規劃表與該場的逐字稿／講義、主講者 `speaker.json`、15 的範本 job 與 HTML 模板、文案 JSON），可單獨執行。
 - `scripts/dx_mail_copy.py`：整理歷次信件，以及以 15-mail-write 的 jobs 為範本產生這一集的 job 檔；執行前會先呼叫上面的驗證。
 
 15-mail-write 原本的 `jobs/dx_promotion_v1.json`／`v2.json` 只當範本讀取，不會被修改；產生的 job 放在 `15-mail-write/jobs/generated/`（不進版控），所以 MCP 的 `mail_run_draft` 可以直接用。
@@ -36,7 +36,7 @@ flowchart TD
     B --> C["dx_mail_copy.py context"]
     C --> H[("output/history_*.md<br/>歷次摘要")]
     H --> K{"dx_source_check.py --session<br/>來源都在、格式正確？"}
-    S[("src/plan_workshops.csv<br/>＋speaker.example.json、逐字稿、講義")] --> K
+    S[("src/plan_workshops.csv<br/>＋speaker.json、逐字稿、講義")] --> K
     K -->|"否：印出原因後停止"| X(["補齊來源後重跑"])
     K -->|"是"| W["Claude 撰寫文案"]
     W --> J[("output/copy_yyyymmdd.json")]
@@ -63,8 +63,12 @@ python scripts/dx_mail_copy.py context --session 3
 python scripts/dx_source_check.py --session 3
 python scripts/dx_source_check.py --session 3 --copy output/copy_20261225.json
 
-# 2. 在 plan_workshops.csv 填好該場、改好 speaker.example.json、放入逐字稿（與講義），請 Claude 把文案填進 output/copy_<yyyymmdd>.json
+# 2. 在 plan_workshops.csv 填好該場、改好 speaker.json、放入逐字稿（與講義），請 Claude 把文案填進 output/copy_<yyyymmdd>.json
 #    寫法見 references/copy_style.md；寫好後產生電郵內文預覽 output/copy_<yyyymmdd>.md（含字數檢查）
+#    新一集還不在規劃表時，用 add-session 加一列（先 --dry-run 看會新增什麼）
+python scripts/dx_mail_copy.py add-session --session Y27_01 --date 2027-01-07 --title "活動全名" --video "影片全名" --dry-run
+#    講者查過 80-background-check 時，可先產生 speaker.json 的草稿（只印 JSON，不寫檔），確認後再改
+python scripts/dx_mail_copy.py speaker-from-bg --name "Sam Altman"
 python scripts/dx_mail_copy.py preview output/copy_20261225.json --session 3
 
 # 3. 產生 15-mail-write 的 jobs/generated/dx_copywriter_v1/v2.json
@@ -145,7 +149,8 @@ MCP 呼叫範例（Claude 桌面版）：
 │   └─ dx_mail_copy.py     ← context（歷次摘要）／preview（電郵內文 MD）／apply（產生 jobs/generated/）／archive（備存）
 ├─ src/                   ← plan_workshops.csv（跨集保留）＋這一集的逐字稿、講義；archive 搬走素材
 │   └─ plan_workshops.example.csv  ← 規劃表範例（進版控），複製成 plan_workshops.csv 使用
-│   └─ speaker.example.json        ← 這一集的主講者（進版控），每集直接改；speaker／speaker_bio 由此帶入
+│   ├─ speaker.example.json        ← 主講者格式範本（進版控，不改）
+│   └─ speaker.json                ← 這一集的主講者（不進版控），每集改這份；speaker／speaker_bio 由此帶入
 │   └─ README.md
 └─ output/                ← 本機產出，不進版控
     ├─ history_*.md、copy_*.json、copy_*.md   ← 製作中的檔案

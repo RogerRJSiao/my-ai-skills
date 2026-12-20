@@ -10,6 +10,11 @@
   python scripts/dx_mail_copy.py archive --session 3 [--copy output/copy_<日期>.json] [--dry-run]
       草稿確認後備存：src/ 素材、history、copy、jobs 副本、metadata.json → output/dx_copy_<時戳>/
       並把備存位置寫進規劃表該場的「文案歸檔位置」
+  python scripts/dx_mail_copy.py speaker-from-bg [--name "Sam Altman"]
+      80-background-check 的 bg_profiles_fetched.json → 主講者資料草稿（JSON 印到 stdout，不寫檔）
+      --name 省略時用 speaker.json 目前的 full_name
+  python scripts/dx_mail_copy.py add-session --session Y27_01 --date 2027-01-07 --title 活動全名 --video 影片全名 [--dry-run]
+      在 plan_workshops.csv 最後加一列新場次（不存在時照範例欄位建立）；活動種類、地點、線上同步、主辦者沒給時沿用最後一場
 
 給 MCP（kd-dx-copywriter）用的兩個合併指令，結果一律以 JSON 印到 stdout：
   python scripts/dx_mail_copy.py prepare --session 3 [--fields 欄位.json|-] [--overwrite]
@@ -40,15 +45,15 @@ from typing import cast
 #--路徑、欄位、範本對應與驗證函式都由 dx_source_check.py 提供（同一個 scripts/ 資料夾）
 from dx_source_check import (
     DIR_DX, DIR_ROOT, DIR_DX_OUTPUT, DIR_DX_SRC, DIR_WRITE, DIR_WRITE_GENERATED,
-    FILE_DX_PLAN, FILE_DX_SPEAKER, JOB_MAP, FIELDS_SHARED, FIELDS_REQUIRED, HTML_TEMPLATES,
+    FILE_BG_PROFILES, FILE_DX_PLAN, FILE_DX_SPEAKER, JOB_MAP, FIELDS_SHARED, FIELDS_REQUIRED, HTML_TEMPLATES,
     SourceError,
-    check_copy_matches_session, check_copy_matches_speaker, check_copy_style, check_html_template,
-    copy_path_for, count_chars, ensure_plan_writable, find_session, format_speaker, list_src_files,
-    load_copy, load_plan, load_speaker, load_template_job, latest_mail_file, record_session_check,
+    add_plan_session, check_copy_matches_session, check_copy_matches_speaker, check_copy_style, check_html_template,
+    copy_path_for, count_chars, draft_speaker_from_bg, ensure_plan_writable, find_session, format_speaker, list_src_files,
+    load_bg_profile, load_copy, load_plan, load_speaker, load_template_job, latest_mail_file, record_session_check,
     run_checks, session_files, style_report, update_plan,
 )
 
-#--prepare 可寫入的文案欄位（其他欄位由規劃表與 speaker.example.json 帶入）
+#--prepare 可寫入的文案欄位（其他欄位由規劃表與 speaker.json 帶入）
 FIELDS_WRITABLE = ["video_desc", "tags", "topic_intro_v1", "topic_intro_v2"]
 #--prepare 回傳素材時附上的最近幾集範例
 RECENT_EXAMPLES = 5
@@ -228,7 +233,7 @@ def cmd_context(args) -> None:
         for role, path in session_files(row).items():
             print(f"  → {path.name}：{'有' if path.is_file() else '沒有'}")
 
-    #--主講者：speaker.example.json 有問題時只提醒，不擋摘要；印出會寫進文案的 speaker／speaker_bio
+    #--主講者：speaker.json 有問題時只提醒，不擋摘要；印出會寫進文案的 speaker／speaker_bio
     try:
         sp = load_speaker()
         name, bio = format_speaker(sp)
@@ -553,7 +558,7 @@ def prepare(session: str, fields: dict, overwrite: bool = False) -> dict:
         res.update(stage="checks_failed", errors=failed)
         return res
 
-    #--3. 寫入文案：已有內容的欄位不覆蓋（overwrite=True 才覆蓋）；講者欄空白時照 speaker.example.json 補
+    #--3. 寫入文案：已有內容的欄位不覆蓋（overwrite=True 才覆蓋）；講者欄空白時照 speaker.json 補
     copy_path = copy_path_for(row)
     data = json.loads(copy_path.read_text(encoding="utf-8"))
     speaker, speaker_bio = format_speaker(load_speaker())
@@ -716,6 +721,45 @@ def cmd_publish(args) -> int:
     return 0 if result["stage"] in ("published", "dry_run_ok") else 1
 
 
+def cmd_add_session(args) -> None:
+    values = {"場次": args.session, "預定日期": args.date, "活動全名": args.title, "影片全名": args.video,
+              "活動種類": args.kind, "地點": args.place, "主辦者": args.host,
+              "逐字稿檔名": args.transcript, "講義文字檔名": args.handout}
+    if args.online is not None:
+        values["線上同步"] = "Y" if args.online == "Y" else ""
+    row = add_plan_session(values, args.dry_run)
+    print(("[DRY-RUN] 會新增" if args.dry_run else "已新增") + f"場次 {row['場次']}：{FILE_DX_PLAN}")
+    for k, v in row.items():
+        print(f"  {k}：{v}")
+    if not args.dry_run:
+        print(f"下一步：確認 src/speaker.json 是這一場的講者，放入逐字稿後執行 "
+              f"python scripts/dx_source_check.py --session {row['場次']}")
+
+
+def cmd_speaker_from_bg(args) -> int:
+    #--只產生草稿、不寫檔：Claude 依草稿縮短職稱、挑出並排序經歷，使用者確認後才寫入 speaker.json（speaker.example.json 是範本，不改）
+    current = None
+    try:
+        current = load_speaker()
+    except SourceError:
+        pass
+    name = args.name or (current["full_name"] if current else "")
+    if not name:
+        raise SourceError(f"{FILE_DX_SPEAKER.name} 讀不到 full_name，請用 --name 指定講者姓名")
+    profile = load_bg_profile(name)
+    print_json({
+        "stage": "draft",
+        "name": name,
+        "source": {"path": str(FILE_BG_PROFILES),
+                   **{k: profile.get(k) for k in ("項次", "姓名", "寫入時刻", "查詢日期時刻")}},
+        "profile": profile,
+        "current": current,
+        "draft": draft_speaker_from_bg(profile, name),
+        "target": str(FILE_DX_SPEAKER),
+    })
+    return 0
+
+
 def main() -> None:
     #--Windows 終端機預設 cp950，改成 UTF-8 才不會印出亂碼或遇到 emoji 報錯
     cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="utf-8")
@@ -754,21 +798,38 @@ def main() -> None:
     ap_publish.add_argument("--session", required=True, help=session_help)
     ap_publish.add_argument("--dry-run", action="store_true", help="整個流程預覽一遍，不建草稿、不改任何檔案")
     ap_publish.add_argument("--only", choices=["v1", "v2"], help="只建其中一封（另一封已建好時重試用）")
+    ap_add = sub.add_parser(
+        "add-session", help="在 plan_workshops.csv 最後加一列新場次（不存在時照範例欄位建立）")
+    ap_add.add_argument("--session", required=True, help="新場次，例如 Y27_01；已存在就不新增")
+    ap_add.add_argument("--date", required=True, help="預定日期，例如 2027-01-07")
+    ap_add.add_argument("--title", required=True, help="活動全名")
+    ap_add.add_argument("--video", required=True, help="影片全名")
+    ap_add.add_argument("--kind", help="活動種類；省略時沿用最後一場")
+    ap_add.add_argument("--place", help="地點；省略時沿用最後一場")
+    ap_add.add_argument("--online", choices=["Y", "N"], help="有沒有線上同步；省略時沿用最後一場")
+    ap_add.add_argument("--host", help="主辦者；省略時沿用最後一場")
+    ap_add.add_argument("--transcript", help="逐字稿檔名；省略時用 transcript.md")
+    ap_add.add_argument("--handout", help="講義文字檔名；省略時用 handout.md")
+    ap_add.add_argument("--dry-run", action="store_true", help="只印出會新增的那一列，不寫入")
+    ap_speaker = sub.add_parser(
+        "speaker-from-bg", help="從 80-background-check 的查詢結果產生主講者資料草稿，輸出 JSON（不寫檔）")
+    ap_speaker.add_argument("--name", help="講者姓名（比對 profile 的姓名與別名）；省略時用 speaker.json 的 full_name")
     args = ap.parse_args()
 
-    #--prepare／publish：錯誤也用 JSON 回報，給 MCP 解析
-    if args.cmd in ("prepare", "publish"):
+    #--prepare／publish／speaker-from-bg：輸出 JSON，錯誤也用 JSON 回報
+    if args.cmd in ("prepare", "publish", "speaker-from-bg"):
         try:
-            code = {"prepare": cmd_prepare, "publish": cmd_publish}[args.cmd](args)
+            code = {"prepare": cmd_prepare, "publish": cmd_publish,
+                    "speaker-from-bg": cmd_speaker_from_bg}[args.cmd](args)
         except (SourceError, OSError, json.JSONDecodeError) as e:
-            print_json({"session": args.session, "stage": "error", "error": str(e)})
+            print_json({"session": getattr(args, "session", None), "stage": "error", "error": str(e)})
             code = 1
         sys.exit(code)
 
     #--其他子指令：資料來源驗證失敗時只印出原因，不印 traceback
     try:
         {"context": cmd_context, "apply": cmd_apply, "preview": cmd_preview,
-         "archive": cmd_archive}[args.cmd](args)
+         "archive": cmd_archive, "add-session": cmd_add_session}[args.cmd](args)
     except SourceError as e:
         sys.exit(f"資料來源檢查失敗：{e}\n"
                  "（可先執行 python scripts/dx_source_check.py 看所有來源的狀態）")
