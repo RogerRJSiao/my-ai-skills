@@ -30,6 +30,7 @@ Usage (from the repo root):
 Output: dist/<name>.skill (default name = the SKILL.md name). --name renames
 only the file; the folder inside keeps the SKILL.md name Claude shows.
 """
+import io
 import re
 import sys
 import json
@@ -38,6 +39,7 @@ import tomllib
 import argparse
 import zipfile
 from pathlib import Path, PurePosixPath
+from typing import cast
 
 REPO = Path(__file__).resolve().parents[1]
 SKILLS_DIR = REPO / "skills"
@@ -130,8 +132,8 @@ def copy_skill(skill_dir: Path, dest: Path) -> tuple[int, int, list[str]]:
 
 def main():
     # 1. 主控台輸出改用 UTF-8，避免 Windows（cp950）印中文路徑出錯
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    sys.stderr.reconfigure(encoding="utf-8", errors="replace")   # sys.exit messages
+    cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="utf-8", errors="replace")
+    cast(io.TextIOWrapper, sys.stderr).reconfigure(encoding="utf-8", errors="replace")   # sys.exit messages
 
     # 2. 讀取參數：skill（必填）、--name、--copy-to、--no-copy（選填）
     ap = argparse.ArgumentParser(description="Package one skill folder as a portable .skill zip.")
