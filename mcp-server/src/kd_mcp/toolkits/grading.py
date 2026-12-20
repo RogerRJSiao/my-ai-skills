@@ -104,6 +104,7 @@ def register(mcp, *, domain, prefix, data_root, output, skills_dir=None, extra_r
         engine is installed. `issues` lists skill.toml problems to fix."""
         out = []
         for spec in specs.values():
+            assert spec.engine_path is not None   #-- registry 解析成功的 spec 一定有 engine_path
             ok, reason = engine_status(spec.engine, spec.engine_path)
             out.append({**spec.to_dict(), "engine_available": ok, "engine_error": reason})
         return {
@@ -122,6 +123,7 @@ def register(mcp, *, domain, prefix, data_root, output, skills_dir=None, extra_r
         engine's built-in table. If `diffs_from_scorer` is non-empty, tell the
         user the rubric changed (scores still follow the built-in table)."""
         spec = spec_of(skill)
+        assert spec.engine_path is not None   #-- registry 解析成功的 spec 一定有 engine_path
         return get_engine(spec.engine, spec.engine_path).rubric(spec, policy.read(rubric_path) if rubric_path else None)
 
     @tool("list_submissions")
@@ -155,6 +157,7 @@ def register(mcp, *, domain, prefix, data_root, output, skills_dir=None, extra_r
         table, charts, freeze panes, borders, sort/filter, formulas, raw-data
         check). Use it to double-check an item; grade_submission calls it."""
         spec = spec_of(skill)
+        assert spec.engine_path is not None   #-- registry 解析成功的 spec 一定有 engine_path
         return get_engine(spec.engine, spec.engine_path).inspect(policy.read(submission_path), spec)
 
     @tool("grade_submission")
@@ -199,6 +202,7 @@ def register(mcp, *, domain, prefix, data_root, output, skills_dir=None, extra_r
         import openpyxl
 
         spec = spec_of(skill)
+        assert spec.engine_path is not None   #-- registry 解析成功的 spec 一定有 engine_path
         res = get_engine(spec.engine, spec.engine_path).results
         Meta, default_output_name, meta_from_existing = res.Meta, res.default_output_name, res.meta_from_existing
         _write = res.write_results

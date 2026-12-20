@@ -35,6 +35,8 @@ def engine_module(name: str, path: Path) -> ModuleType:
         raise EngineUnavailableError(f"評分 engine「{name}」找不到 {init}")
     sys.modules.setdefault(SKILL_ENGINE_PREFIX, ModuleType(SKILL_ENGINE_PREFIX))
     spec = importlib.util.spec_from_file_location(pkg, init, submodule_search_locations=[str(path)])
+    if spec is None or spec.loader is None:
+        raise ImportError(f"無法建立 {init} 的 module spec")
     mod = importlib.util.module_from_spec(spec)
     sys.modules[pkg] = mod          # before exec, so the package's relative imports resolve
     try:

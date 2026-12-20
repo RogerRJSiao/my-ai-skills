@@ -20,9 +20,12 @@ class Engine(Protocol):
 
     def inspect(self, path: Path, spec: "SkillSpec") -> dict:
         """Objective facts about one submission. Never computes scores."""
+        ...
 
     def score(self, facts: dict, student: StudentInfo, spec: "SkillSpec") -> GradeResult:
         """Apply the skill's scoring rules to `facts`."""
+        ...
 
     def rubric(self, spec: "SkillSpec", rubric_path: Path | None = None) -> dict:
         """The rubric as data, plus differences from the engine's built-in table."""
+        ...

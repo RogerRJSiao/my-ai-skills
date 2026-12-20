@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 
@@ -21,7 +22,7 @@ def venv_python(skill_dir: Path) -> Path:
 def run_script(
     skill_dir: Path,
     script: str,
-    args: list[str] = (),
+    args: Sequence[str] = (),
     *,
     timeout: int = 3600,
     stdin: str | None = None,
