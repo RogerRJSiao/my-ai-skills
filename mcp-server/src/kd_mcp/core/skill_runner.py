@@ -24,16 +24,14 @@ def run_script(
     args: list[str] = (),
     *,
     timeout: int = 3600,
-    python: Path | None = None,
     stdin: str | None = None,
 ) -> dict:
     """Run `script` (relative to `skill_dir`) with `args` under that skill's own
     .venv, cwd set to `skill_dir`. Returns {"returncode", "stdout", "stderr"}.
 
-    `python`: run with this interpreter instead — for stdlib-only skills that
-    have no .venv of their own (e.g. 90-dx-copywriter runs on sys.executable).
-    `stdin`: text fed to the script's standard input (UTF-8)."""
-    cmd = [str(python or venv_python(skill_dir)), script, *args]
+    `stdin`: text fed to the script's standard input (UTF-8).
+    The child always runs in UTF-8 mode so its output decodes correctly."""
+    cmd = [str(venv_python(skill_dir)), script, *args]
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
     try:
         r = subprocess.run(

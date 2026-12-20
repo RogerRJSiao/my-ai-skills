@@ -1,0 +1,18 @@
+[project]
+name = "dx-copywriter"
+version = "0.1.0"
+description = "數位開箱日 Office Hour copywriting skill (history summary, copy JSON, drafts via 15-mail-write)"
+authors = [
+    {name = "RogerRJSiao",email = "144500396+RogerRJSiao@users.noreply.github.com"}
+]
+readme = "README.md"
+requires-python = ">=3.11,<4.0"
+# 目前只用標準函式庫；之後要用第三方套件時，用 poetry add 加在這裡（裝進本資料夾的 .venv，不影響 mcp-server）
+dependencies = []
+
+[tool.poetry]
+package-mode = false  # 腳本集合，只用 Poetry 管理虛擬環境與依賴，不打包
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"

@@ -7,7 +7,7 @@
    - v1：綠色表格版，`templates/temp_dx_promnotion_v1.html`
    - v2：深藍橫幅版，`templates/temp_dx_promnotion_v2.html`
 
-文案由 Claude 撰寫，規則寫在 [SKILL.md](SKILL.md)。兩支腳本都不呼叫 Outlook：
+文案由 Claude 撰寫，規則寫在 [SKILL.md](SKILL.md)。兩支腳本本身不呼叫 Outlook（只有 `dx_mail_copy.py publish` 會透過 15-mail-write 的 `run_jobs.py` 建草稿）：
 
 - `scripts/dx_source_check.py`：驗證資料來源（郵件檔、場次規劃表與該場的逐字稿／講義、主講者 `speaker.example.json`、15 的範本 job 與 HTML 模板、文案 JSON），可單獨執行。
 - `scripts/dx_mail_copy.py`：整理歷次信件，以及以 15-mail-write 的 jobs 為範本產生這一集的 job 檔；執行前會先呼叫上面的驗證。
@@ -16,7 +16,16 @@
 
 ## 需求
 
-- Python 3.11 以上，只用標準函式庫，不需要建虛擬環境。
+- Python 3.11 以上、[Poetry](https://python-poetry.org/docs/) 2.x。目前只用標準函式庫，但跟 10、15 一樣用 Poetry 建自己的 `.venv`：MCP server `kd-dx-copywriter` 用這個 `.venv` 執行腳本；之後要加第三方套件時用 `poetry add`，只裝進本 skill，不影響 mcp-server 與其他 skill。
+
+  ```powershell
+  cd skills/90-dx-copywriter
+  poetry install                 # 依 poetry.lock 建立 .venv
+  poetry env info --path         # 確認指向 ...\skills\90-dx-copywriter\.venv
+  ```
+
+  在已啟用其他虛擬環境的終端機（例如 mcp-server 的 `.venv`）執行時，Poetry 會沿用那個環境；先 `deactivate`，或開新的終端機再執行。
+  只用標準函式庫時，下面的指令直接用 `python scripts/...` 執行也可以。
 - 讀信與建草稿需要 10-mail-read、15-mail-write 的環境都已建好（各自的 `.venv`、傳統版 Outlook）。
 
 ## 流程
@@ -127,6 +136,9 @@ MCP 呼叫範例（Claude 桌面版）：
 ├─ references/
 │   └─ copy_style.md       ← 文案風格指南：四步結構、字數目標與依據、範例
 ├─ README.md
+├─ pyproject.toml         ← Poetry 設定（目前沒有第三方依賴）
+├─ poetry.toml            ← virtualenvs.in-project = true，.venv 建在本資料夾（不進版控）
+├─ poetry.lock
 ├─ .gitignore             ← src/、output/ 的內容不進版控
 ├─ scripts/
 │   ├─ dx_source_check.py  ← 資料來源驗證（也被 dx_mail_copy.py import）

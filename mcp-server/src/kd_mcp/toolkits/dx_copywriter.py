@@ -1,8 +1,7 @@
 """DX-copywriter toolkit: expose 90-dx-copywriter (數位開箱日文案) as two MCP
-tools (prefix "dx"). 90-dx-copywriter is stdlib-only and has no .venv, so its
-scripts run on this server's own interpreter (sys.executable) through
-core/skill_runner; drafting itself still happens in 15-mail-write's .venv
-(dx_mail_copy.py publish calls 15's scripts/run_jobs.py).
+tools (prefix "dx"). Same pattern as toolkits/mail_write.py: its scripts run in
+the skill's own .venv through core/skill_runner; drafting itself happens in
+15-mail-write's .venv (dx_mail_copy.py publish calls 15's scripts/run_jobs.py).
 
     register(mcp, prefix="dx", skill_dir=.../skills/90-dx-copywriter)
     -> dx_copywriting_prepare, dx_copywriting_publish
@@ -10,7 +9,6 @@ core/skill_runner; drafting itself still happens in 15-mail-write's .venv
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 from ..core import skill_runner
@@ -36,7 +34,8 @@ writes the copy fields you pass, and renders the mail preview
 content are kept unless overwrite=true (listed in kept_existing). speaker /
 speaker_bio always come from speaker.example.json — they are not parameters.
 Each call adds 1 to the session's 原檔檢查次數 in the plan.
-stage: checks_failed (fix sources first) | need_fields (`materials` then
+stage: archived (session already published and archived; nothing was
+changed) | checks_failed (fix sources first) | need_fields (`materials` then
 holds the style guide, transcript, handout, speaker and recent examples:
 write the missing fields from them only, in Traditional Chinese, and call
 again with those fields) | has_errors | has_warnings (fix the copy and call
@@ -69,8 +68,7 @@ def register(mcp, *, prefix, skill_dir, audit: AuditLogger | None = None):
 
     def run(args: list[str], stdin: str | None = None) -> dict:
         #--dx_mail_copy.py 的 prepare／publish 一律把結果以 JSON 印到 stdout
-        result = skill_runner.run_script(skill_dir, SCRIPT, args, timeout=TIMEOUT,
-                                         python=Path(sys.executable), stdin=stdin)
+        result = skill_runner.run_script(skill_dir, SCRIPT, args, timeout=TIMEOUT, stdin=stdin)
         try:
             return json.loads(result["stdout"])
         except json.JSONDecodeError:
