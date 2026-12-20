@@ -100,7 +100,7 @@ python scripts/dx_mail_copy.py publish --session 3 --dry-run
 python scripts/dx_mail_copy.py publish --session 3                 # 建草稿＋備存
 ```
 
-MCP 呼叫範例（Claude 桌面版）：
+### 範例 1：MCP 呼叫範例（Claude 桌面版）
 
 ![MCP servers 清單：kd-dx-copywriter 與其他三個 server 都已連線](images/dx_copywriter_00.png)
 
@@ -109,6 +109,22 @@ MCP 呼叫範例（Claude 桌面版）：
 ![確認後建出兩封草稿並備存：v2 深藍橫幅版草稿](images/dx_copywriter_03.png)
 
 ![v1 綠色表格版草稿，活動說明、影片簡介、標籤都來自 copy JSON](images/dx_copywriter_04.png)
+
+### 範例 2：更新活動的主講人（可叫用 80-background-check 查詢最新資訊）
+
+> 當要更換主講人時，新的講者資料有兩種來源：
+> - 先用 80-background-check 查詢新講者 (MCP 的 `background_person_check`)，再用 `speaker-from-bg` 產生講者草稿，確認後寫入；
+> - 直接在 Claude 提供姓名、職稱。
+
+![換主講人會用到的 MCP 工具](images/dx_copywriter_10.png)
+
+![改好講者與影片簡介，dry-run 通過後等使用者確認](images/dx_copywriter_11.png)
+
+![兩封草稿建好並備存](images/dx_copywriter_12.png)
+
+![v2 深藍橫幅版草稿](images/dx_copywriter_13.png)
+
+![v1 綠色表格版草稿](images/dx_copywriter_14.png)
 
 最簡單的用法是在 Claude Code 直接說：「寫 Y26_99 場的文案」（或「把 copy JSON 的欄位補上」）。Claude 會一路做完摘要、來源檢查、填 `video_desc`／`tags`／`topic_intro_v1`／`topic_intro_v2`、字數檢查與 `preview`，中間不停下來問；已經有內容的欄位不會覆蓋。做完會停在產生 job 之前，等你確認文案後才 `apply`、建草稿。
 
