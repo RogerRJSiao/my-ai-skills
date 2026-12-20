@@ -20,6 +20,7 @@ from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.worksheet import Worksheet
 
 # ── 樣式常數 ──────────────────────────────────────────────────
 HEADER_BG    = "1F3864"
@@ -119,6 +120,7 @@ def write_xlsx(rows: list[list], output_path: str | Path) -> Path:
 
     wb = Workbook()
     ws = wb.active
+    assert isinstance(ws, Worksheet)   #-- 新建 Workbook 必有一張工作表
     ws.title = "信用卡"
 
     # ── 標頭列 ──
