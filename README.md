@@ -13,7 +13,10 @@
 | 02 | [02-pbi-version-management](./skills/02-pbi-version-management/) | Power BI (`.pbix`) 版號判斷、檔名規則與 CHANGELOG 維護，含常見疏漏檢查清單 | pbix 版控、更新 changelog | ✅ 可用 |
 | 03 | [03-improvement-proposal-draft](./skills/03-improvement-proposal-draft/) | 「改善提案表」撰寫與檢查，將技術素材轉為非技術主管看得懂的四段式提案 | 改善提案、現狀缺失、改善內容 | ✅ 可用 |
 | 04 | [04-excel-grading](./skills/04-excel-grading/) | 「S06 Excel實作」評分 SOP，批改學員作答檔（4 大題 18 小項）並寫入評分結果活頁簿 | S06、Excel實作、評分/批改 | ✅ 可用 |
-| 10 | [10-mail-read](./skills/10-mail-read/) | 唯讀讀取公司 Outlook 信箱特定主旨的郵件，本機 COM 腳本為主、M365 連接器為備援；10–19 留給電郵處理 skill | 讀信、讀取郵件、mail read | ✅ 可用 |
+| 10 | [10-mail-read](./skills/10-mail-read/) | 唯讀讀取公司 Outlook 信箱特定主旨的郵件，本機 COM 腳本為主、M365 連接器為備援；10–19 留給電郵處理 skill | 讀取郵件，未來可設為排程 | ✅ 可用 |
+| 15 | [15-mail-write](./skills/15-mail-write/) | 在公司 Outlook 建立郵件草稿（只建草稿，不寄出），其他電郵 skill 要建草稿時也呼叫它 | 單次撰寫電郵、建立草稿 | ✅ 可用 |
+| 80 | [80-background-check](./skills/80-background-check/) | 講者/合作對象的公開資料背景調查：Bing 搜尋、商工登記與專利檢索，由 Claude 判斷同名同姓並寫摘要，產出查詢紀錄與 profile | 公眾人物背景調查、講者經歷文字整理 | ✅ 可用 |
+| 90 | [90-dx-copywriter](./skills/90-dx-copywriter/) | 數位開箱日 Office Hour 文案產生器：摘要歷次通知信，依場次規劃表與逐字稿寫新一集文案，套 15 的兩種模板建 Outlook 草稿 | 開箱日活動文案生成、電郵草稿建立 | ✅ 可用 |
 
 ---
 
@@ -31,8 +34,11 @@ Skill 只要在資料夾放一份 `skill.toml`（宣告 domain、檔案格式、
 |---|---|---|---|---|
 | `kd-grading-internal` | domain-based | 內訓 | `gi_list_skills`、`gi_get_rubric`、`gi_list_submissions`、`gi_inspect_submission`、`gi_grade_submission`、`gi_write_results` | 04-excel-grading（05-word-grading、06-ppt-grading 規劃中，資料夾已建立尚無內容） |
 | `kd-mail-read` | 純 script | — | `mail_run_daily`、`mail_run_weekly` | 10-mail-read |
+| `kd-mail-write` | 純 script | — | `mail_run_draft` | 15-mail-write |
+| `kd-dx-copywriter` | 純 script | — | `dx_copywriting_prepare`、`dx_copywriting_publish` | 90-dx-copywriter |
+| `kd-background-check` | 純 script | — | `background_person_check` | 80-background-check |
 
-在本 repo 用 Claude Code 開發時，根目錄的 `.mcp.json` 會自動載入 `kd-grading-internal`、`kd-mail-read`。
+在本 repo 用 Claude Code 開發時，根目錄的 `.mcp.json` 會自動載入上表五個 server（需先設定環境變數 `KD_MCP_REPO`）。
 兩種模式的差異、安裝與使用方式見 [`mcp-server/README.md`](./mcp-server/README.md)。
 
 ```
@@ -41,7 +47,7 @@ my-ai-skills/
 ├─ mcp-server/        ← 獨立的 Python 套件（kd_mcp）
 │  └─ src/kd_mcp/  ← core / runtime / toolkits / servers
 ├─ tools/build_skill.py ← 把一個 skill 打包成 .skill
-├─ .mcp.json          ← Claude Code 自動載入 kd-grading-internal
+├─ .mcp.json          ← Claude Code 自動載入 mcp-server 的五個 server
 └─ .gitlab-ci.yml     ← skills/ 有變更時，用 build_skill.py 打包各 skill
 ```
 
@@ -59,7 +65,7 @@ my-ai-skills/
      `--no-copy` 也只打包
    - **Claude Code**：將資料夾複製到 `~/.claude/skills/` 或專案的 `.claude/skills/`
    - **其他 AI**：把 `SKILL.md` 全文貼給 AI，並附上指令「請依照此 Skill 執行」
-3. 在本機執行含 Python 腳本的 Skill（01、04、10）前，依該 Skill README 的「環境建置」在 Skill 資料夾建立 `.venv` 並安裝依賴（01、04 用 `requirements.txt`，10 用 Poetry）
+3. 在本機執行含 Python 腳本的 Skill（01、04、10、15、80、90）前，依該 Skill README 的「環境建置」在 Skill 資料夾建立 `.venv` 並安裝依賴（01、04 用 `requirements.txt`，10、15、80、90 用 Poetry）
 4. 提供素材（PDF、pbix 截圖、技術資料、學生 `.xlsx` 等），AI 即依 Skill 流程產出結果
 
 ---
@@ -106,6 +112,8 @@ my-ai-skills/
 排除版控   ❌  sample-data/*.pdf             （原始資料，bank_ 開頭除外）
 排除版控   ❌  skills/**/scripts/local_config.json （本機資料根目錄設定）
 排除版控   ❌  skills/04-excel-grading/assets/02_work/**（學員作業副本，只留 .gitkeep）
+排除版控   ❌  skills/80-background-check/src/、output/（查詢名單與結果含個資，只留範例與 .gitkeep）
+排除版控   ❌  skills/90-dx-copywriter/src/、output/（主題素材與本機產出，只留範例與 .gitkeep）
 ```
 
 ---
