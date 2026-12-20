@@ -1,0 +1,12 @@
+{
+  "exclude": ["**/.venv", "**/node_modules", "**/__pycache__", "dist", "outputs"],
+  "executionEnvironments": [
+    { "root": "mcp-server", "extraPaths": ["mcp-server/src", "mcp-server/.venv/Lib/site-packages"] },
+    { "root": "skills/01-credit-card-rewards-xlsx", "extraPaths": ["skills/01-credit-card-rewards-xlsx/.venv/Lib/site-packages"] },
+    { "root": "skills/04-excel-grading", "extraPaths": ["skills/04-excel-grading/.venv/Lib/site-packages", "mcp-server/src"] },
+    { "root": "skills/10-mail-read", "extraPaths": ["skills/10-mail-read/.venv/Lib/site-packages"] },
+    { "root": "skills/15-mail-write", "extraPaths": ["skills/15-mail-write/.venv/Lib/site-packages"] },
+    { "root": "skills/80-background-check", "extraPaths": ["skills/80-background-check/.venv/Lib/site-packages"] },
+    { "root": "skills/90-dx-copywriter", "extraPaths": ["skills/90-dx-copywriter/.venv/Lib/site-packages"] }
+  ]
+}
