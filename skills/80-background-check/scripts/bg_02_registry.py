@@ -149,8 +149,59 @@ def query_tipo(name: str) -> tuple[int, list[dict]]:
     return total, out
 
 
+def cmd_registry(person: dict, skip_gcis: bool = False, skip_tipo: bool = False) -> dict:
+    """README 流程圖的 4. 公司登記與專利；一個來源失敗另一個照查，stage 是 registry_done 或 registry_partial。"""
+    #--建立 (或沿用) 輸出資料夾
+    out = person_dir(person, create=True)
+    #--公司登記、專利都只登記中文姓名；沒有中文名時用英文名查（多半查不到）
+    name = display_name(person)
+    res: dict = {"dir": str(out), "name": name}
+    status: dict[str, dict] = {}
+
+    def run_source(label: str, key: str, filename: str, skip: bool, query) -> None:
+        """執行一個來源；任何錯誤 (API 沒有回傳、斷線、逾時、改版) 只記錄原因，不影響另一個來源。"""
+        path = out / filename
+        if skip:
+            status[label] = {"status": "skipped"}
+            return
+        try:
+            rows, summary = query()
+        except Exception as e:
+            #--失敗就刪掉舊結果，避免 init 把上一次的資料當成這次的
+            path.unlink(missing_ok=True)
+            status[label] = {"status": "error", "error": f"{type(e).__name__}: {e}".splitlines()[0][:200]}
+            log(f"[FAIL] {label}：{status[label]['error']}")
+            return
+        write_jsonl(path, rows)
+        status[label] = {"status": "ok", "records": len(rows)}
+        #--專利的總筆數也存進狀態檔，第 5 步寫 profile 時要用
+        if "total" in summary:
+            status[label]["total"] = summary["total"]
+        res[key] = summary
+
+    def gcis():
+        rows = query_gcis(name)
+        return rows, {"records": len(rows),
+                      "companies": [f"{r['公司名稱']}（{r['職稱']}，{r['公司狀態']}）" for r in rows]}
+
+    def tipo():
+        total, rows = query_tipo(name)
+        return rows, {"total": total, "saved": len(rows), "note": "只存第一頁" if total > len(rows) else ""}
+
+    #--4-1. 公司登記: 開放資料 API 以姓名查負責人 → bg_4-1_gcis.jsonl
+    run_source("公司登記", "gcis", "bg_4-1_gcis.jsonl", skip_gcis, gcis)
+    #--4-2. 專利: TIPO 表格檢索的發明人 → bg_4-2_tipo.jsonl (只存第一頁)
+    run_source("專利", "tipo", "bg_4-2_tipo.jsonl", skip_tipo, tipo)
+    #--兩個來源的結果 (ok/error/skipped) 寫進狀態檔，render 依此在報告註明哪個沒查到
+    write_json(out / FILE_REGISTRY_STATUS, {"checked_at": now_iso(), **status})
+    #--董事/監察人/經理人反查無法自動查，附上手動查詢步驟
+    res["manual"] = (f"董事／監察人／經理人以姓名反查只能在 findbiz 網頁手動查：開 {FINDBIZ_URL}，"
+                     f"「搜尋資料」選「公司董事或監察人或經理人」，查詢條件輸入「{name}」")
+    failed = [k for k, v in status.items() if v["status"] == "error"]
+    return {"stage": "registry_partial" if failed else "registry_done", "status": status, **res}
+
+
 def main(argv=None) -> int:
-    #--README 流程圖的 4. 公司登記與專利
     #--終端機輸出改成 UTF-8 (Windows 預設 cp950 印不出 ›、é 等字元)
     setup_stdout()
     #--讀參數: 項次；--skip-gcis / --skip-tipo 可跳過公司登記 / 專利
@@ -160,62 +211,15 @@ def main(argv=None) -> int:
     ap.add_argument("--skip-tipo", action="store_true")
     a = ap.parse_args(argv)
     try:
-        #--從 input_people.csv 找出這個項次的人，建立 (或沿用) 輸出資料夾
-        person = find_person(a.item)
-        out = person_dir(person, create=True)
-        #--公司登記、專利都只登記中文姓名；沒有中文名時用英文名查（多半查不到）
-        name = display_name(person)
-        res: dict = {"dir": str(out), "name": name}
-        status: dict[str, dict] = {}
-
-        def run_source(label: str, key: str, filename: str, skip: bool, query) -> None:
-            """執行一個來源；任何錯誤 (API 沒有回傳、斷線、逾時、改版) 只記錄原因，不影響另一個來源。"""
-            path = out / filename
-            if skip:
-                status[label] = {"status": "skipped"}
-                return
-            try:
-                rows, summary = query()
-            except Exception as e:
-                #--失敗就刪掉舊結果，避免 init 把上一次的資料當成這次的
-                path.unlink(missing_ok=True)
-                status[label] = {"status": "error", "error": f"{type(e).__name__}: {e}".splitlines()[0][:200]}
-                log(f"[FAIL] {label}：{status[label]['error']}")
-                return
-            write_jsonl(path, rows)
-            status[label] = {"status": "ok", "records": len(rows)}
-            #--專利的總筆數也存進狀態檔，第 5 步寫 profile 時要用
-            if "total" in summary:
-                status[label]["total"] = summary["total"]
-            res[key] = summary
-
-        def gcis():
-            rows = query_gcis(name)
-            return rows, {"records": len(rows),
-                          "companies": [f"{r['公司名稱']}（{r['職稱']}，{r['公司狀態']}）" for r in rows]}
-
-        def tipo():
-            total, rows = query_tipo(name)
-            return rows, {"total": total, "saved": len(rows), "note": "只存第一頁" if total > len(rows) else ""}
-
-        #--4-1. 公司登記: 開放資料 API 以姓名查負責人 → bg_4-1_gcis.jsonl
-        run_source("公司登記", "gcis", "bg_4-1_gcis.jsonl", a.skip_gcis, gcis)
-        #--4-2. 專利: TIPO 表格檢索的發明人 → bg_4-2_tipo.jsonl (只存第一頁)
-        run_source("專利", "tipo", "bg_4-2_tipo.jsonl", a.skip_tipo, tipo)
-        #--兩個來源的結果 (ok/error/skipped) 寫進狀態檔，render 依此在報告註明哪個沒查到
-        write_json(out / FILE_REGISTRY_STATUS, {"checked_at": now_iso(), **status})
-        #--董事/監察人/經理人反查無法自動查，附上手動查詢步驟
-        res["manual"] = (f"董事／監察人／經理人以姓名反查只能在 findbiz 網頁手動查：開 {FINDBIZ_URL}，"
-                         f"「搜尋資料」選「公司董事或監察人或經理人」，查詢條件輸入「{name}」")
-        failed = [k for k, v in status.items() if v["status"] == "error"]
-        res = {"stage": "registry_partial" if failed else "registry_done", "status": status, **res}
+        #--從 input_people.csv 找出這個項次的人
+        res = cmd_registry(find_person(a.item), a.skip_gcis, a.skip_tipo)
     except BgError as e:
         #--預期中的錯誤 (找不到項次、名單缺欄位等): 印出原因，回傳 1
         log(f"[FAIL] {e}")
         return 1
     #--把結果摘要印成 JSON，給 Claude 判斷下一步；有來源失敗 (registry_partial) 時回傳 1
     print(json.dumps(res, ensure_ascii=False, indent=2))
-    return 1 if failed else 0
+    return 1 if res["stage"] == "registry_partial" else 0
 
 
 if __name__ == "__main__":
