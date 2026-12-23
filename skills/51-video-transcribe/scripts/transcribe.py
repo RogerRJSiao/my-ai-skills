@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
+import re
 import sys
 from pathlib import Path
 
@@ -66,15 +68,74 @@ def escape_md_cell(text: str) -> str:
     return text.replace("|", "\\|")
 
 
+SERIAL_PREFIX = "VT"  # video-transcribe
+
+
+def format_serial_code(serial: int) -> str:
+    return f"{SERIAL_PREFIX}{serial:04d}"
+
+
+def compute_sha256(path: Path, chunk_size: int = 1 << 20) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(chunk_size), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def get_video_resolution(path: Path) -> str | None:
+    """用 PyAV 探測影片軌解析度；音訊檔或探測失敗回傳 None。"""
+    try:
+        import av
+        container = av.open(str(path))
+        try:
+            for stream in container.streams:
+                if stream.type == "video":
+                    cc = stream.codec_context
+                    return f"{cc.width}x{cc.height}"
+            return None
+        finally:
+            container.close()
+    except Exception:  # noqa: BLE001
+        return None
+
+
 TRANSCRIPTS_LOG_NAME = "transcripts.md"
 TRANSCRIPTS_LOG_HEADER = (
-    "| 流水號 | 原始路徑 | 產出檔案 | 使用模型 | 原始檔案大小(MB) | 影片長度(秒數) | 總耗時 | 開始時戳 |\n"
-    "|---|---|---|---|---|---|---|---|\n"
+    "| 流水序號 | 輸出檔名 | 原始路徑 | 原始影像大小(MB) | 影片更新時戳 | 影片長度(秒) | 轉錄開始時戳 "
+    "| 轉錄時間(秒) | 影像SHA256 | 影片解析度 | 使用模型 | 語言信心度 | 重複轉錄 |\n"
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|\n"
 )
+
+
+def find_duplicate_serial(existing_text: str, hash8: str) -> str | None:
+    """在既有紀錄裡找同一個 影像SHA256（同一支影片內容，取前 8 碼比對）第一次出現時的流水號代碼。"""
+    for line in existing_text.splitlines():
+        if not line.startswith("|"):
+            continue
+        if hash8 in line:
+            m = re.search(rf"\b({re.escape(SERIAL_PREFIX)}\d{{4}})_", line)
+            if m:
+                return m.group(1)
+    return None
+
+
+def next_serial_number(output_dir: Path) -> int:
+    """依 transcripts.md 現有資料列數決定下一個流水號；檔案不存在就從 1 開始。"""
+    log_path = output_dir / TRANSCRIPTS_LOG_NAME
+    if not log_path.exists():
+        return 1
+    existing_lines = log_path.read_text(encoding="utf-8").splitlines()
+    row_count = sum(
+        1 for line in existing_lines
+        if line.startswith("|") and not line.startswith("| 流水序號") and not line.startswith("|---")
+    )
+    return row_count + 1
 
 
 def append_transcript_log(
     output_dir: Path,
+    serial_code: str,
     source_path: Path,
     produced_path: Path,
     model_name: str,
@@ -82,30 +143,36 @@ def append_transcript_log(
     duration_sec: float,
     elapsed: float,
     start: dt.datetime,
+    sha256_hash: str,
+    resolution: str | None,
+    language_confidence: float,
+    source_mtime: dt.datetime,
 ) -> None:
-    """每次轉錄都在 output/transcripts.md 加一筆紀錄；同一支影片重複轉錄也各自記一筆，不去重。"""
+    """每次轉錄都在 output/transcripts.md 加一筆紀錄；同一支影片重複轉錄也各自記一筆，不去重，但會標記出是第幾次重複。"""
     log_path = output_dir / TRANSCRIPTS_LOG_NAME
+    existing_text = log_path.read_text(encoding="utf-8") if log_path.exists() else ""
 
-    if log_path.exists():
-        existing_lines = log_path.read_text(encoding="utf-8").splitlines()
-        row_count = sum(
-            1 for line in existing_lines
-            if line.startswith("|") and not line.startswith("| 流水號") and not line.startswith("|---")
-        )
-        next_index = row_count + 1
-    else:
+    if not log_path.exists():
         log_path.write_text(f"# 轉錄紀錄\n\n{TRANSCRIPTS_LOG_HEADER}", encoding="utf-8")
-        next_index = 1
+
+    hash8 = sha256_hash[:8]
+    duplicate_of = find_duplicate_serial(existing_text, hash8)
+    duplicate_note = f"是（同 {duplicate_of}）" if duplicate_of else "否"
 
     row = (
-        f"| {next_index} "
-        f"| `{escape_md_cell(str(source_path))}` "
+        f"| {serial_code} "
         f"| `{escape_md_cell(produced_path.name)}` "
-        f"| {model_name} "
+        f"| `{escape_md_cell(str(source_path))}` "
         f"| {file_size_mb:.1f} "
+        f"| {source_mtime.strftime('%Y-%m-%d %H:%M:%S')} "
         f"| {duration_sec:.1f} "
-        f"| {elapsed:.1f} 秒 "
-        f"| {start.strftime('%Y-%m-%d %H:%M:%S')} |\n"
+        f"| {start.strftime('%Y-%m-%d %H:%M:%S')} "
+        f"| {elapsed:.1f} "
+        f"| {hash8} "
+        f"| {resolution or '—'} "
+        f"| {model_name} "
+        f"| {language_confidence:.2f} "
+        f"| {duplicate_note} |\n"
     )
     with log_path.open("a", encoding="utf-8") as f:
         f.write(row)
@@ -122,6 +189,10 @@ def transcribe_file(
     vad_filter: bool,
 ) -> Path:
     start = dt.datetime.now()
+    serial = next_serial_number(output_dir)
+    sha256_hash = compute_sha256(media_path)
+    hash8 = sha256_hash[:8]
+
     segments_iter, info = model.transcribe(
         str(media_path),
         language=language,
@@ -132,7 +203,7 @@ def transcribe_file(
     segments = list(segments_iter)
     elapsed = (dt.datetime.now() - start).total_seconds()
 
-    stem = f"{media_path.stem}_{start:%Y%m%d_%H%M%S}"
+    stem = f"{format_serial_code(serial)}_{hash8}"
     srt_path = output_dir / f"{stem}.srt"
     md_path = output_dir / f"{stem}.md"
 
@@ -152,22 +223,34 @@ def transcribe_file(
         body = "\n".join(seg.text.strip() for seg in segments)
 
     duration_min = info.duration / 60
-    file_size_mb = media_path.stat().st_size / (1024 * 1024)
+    file_stat = media_path.stat()
+    file_size_mb = file_stat.st_size / (1024 * 1024)
+    source_mtime = dt.datetime.fromtimestamp(file_stat.st_mtime)
+    resolution = get_video_resolution(media_path)
+
     header = (
         f"# 逐字稿：{media_path.name}\n\n"
+        f"- 流水號：{format_serial_code(serial)}\n"
         f"- 來源檔案：`{media_path}`\n"
-        f"- 原始檔案大小(MB)：{file_size_mb:.1f}\n"
-        f"- 轉錄模型：faster-whisper ({model_name})\n"
+        f"- 來源檔案 影像SHA256：{sha256_hash}\n"
+        f"- 原始影像大小(MB)：{file_size_mb:.1f}\n"
+        f"- 影片更新時戳：{source_mtime.strftime('%Y-%m-%d %H:%M:%S')}\n"
+        + (f"- 影片解析度：{resolution}\n" if resolution else "")
+        + f"- 轉錄模型：faster-whisper ({model_name})\n"
         f"- 偵測語言：{info.language}（信心度 {info.language_probability:.2f}）\n"
         f"- 影片／音訊長度：約 {duration_min:.1f} 分鐘\n"
-        f"- 影片長度(秒數)：{info.duration:.1f}\n"
+        f"- 影片長度(秒)：{info.duration:.1f}\n"
         f"- 轉錄耗時：{elapsed:.1f} 秒\n"
         f"- 執行時間：{start.strftime('%Y-%m-%d %H:%M:%S')}\n\n"
         f"---\n\n"
     )
     md_path.write_text(header + body + "\n", encoding="utf-8")
 
-    append_transcript_log(output_dir, media_path, md_path, model_name, file_size_mb, info.duration, elapsed, start)
+    append_transcript_log(
+        output_dir, format_serial_code(serial), media_path, md_path, f"faster-whisper ({model_name})",
+        file_size_mb, info.duration, elapsed, start,
+        sha256_hash, resolution, info.language_probability, source_mtime,
+    )
 
     return md_path
 
