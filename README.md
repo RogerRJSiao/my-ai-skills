@@ -15,6 +15,7 @@
 | 04 | [04-excel-grading](./skills/04-excel-grading/) | 「S06 Excel實作」評分 SOP，批改學員作答檔（4 大題 18 小項）並寫入評分結果活頁簿 | S06、Excel實作、評分/批改 | ✅ 可用 |
 | 10 | [10-mail-read](./skills/10-mail-read/) | 唯讀讀取公司 Outlook 信箱特定主旨的郵件，本機 COM 腳本為主、M365 連接器為備援；10–19 留給電郵處理 skill | 讀取郵件，未來可設為排程 | ✅ 可用 |
 | 15 | [15-mail-write](./skills/15-mail-write/) | 在公司 Outlook 建立郵件草稿（只建草稿，不寄出），其他電郵 skill 要建草稿時也呼叫它 | 單次撰寫電郵、建立草稿 | ✅ 可用 |
+| 51 | [51-video-transcribe](./skills/51-video-transcribe/) | 影片／音訊轉逐字稿，本機 faster-whisper 離線執行；影片放 `input/`，逐字稿存 `output/` | 影片轉逐字稿、聽打錄影／錄音 | ✅ 可用 |
 | 80 | [80-background-check](./skills/80-background-check/) | 講者/合作對象的公開資料背景調查：Bing 搜尋、商工登記與專利檢索，由 Claude 判斷同名同姓並寫摘要，產出查詢紀錄與 profile | 公眾人物背景調查、講者經歷文字整理 | ✅ 可用 |
 | 90 | [90-dx-copywriter](./skills/90-dx-copywriter/) | 數位開箱日 Office Hour 文案產生器：摘要歷次通知信，依場次規劃表與逐字稿寫新一集文案，套 15 的兩種模板建 Outlook 草稿 | 開箱日活動文案生成、電郵草稿建立 | ✅ 可用 |
 
@@ -65,7 +66,7 @@ my-ai-skills/
      `--no-copy` 也只打包
    - **Claude Code**：將資料夾複製到 `~/.claude/skills/` 或專案的 `.claude/skills/`
    - **其他 AI**：把 `SKILL.md` 全文貼給 AI，並附上指令「請依照此 Skill 執行」
-3. 在本機執行含 Python 腳本的 Skill（01、04、10、15、80、90）前，依該 Skill README 的「環境建置」在 Skill 資料夾建立 `.venv` 並安裝依賴（01、04 用 `requirements.txt`，10、15、80、90 用 Poetry）
+3. 在本機執行含 Python 腳本的 Skill（01、04、10、15、51、80、90）前，依該 Skill README 的「環境建置」在 Skill 資料夾建立 `.venv` 並安裝依賴（01、04 用 `requirements.txt`，10、15、51、80、90 用 Poetry）
 4. 提供素材（PDF、pbix 截圖、技術資料、學生 `.xlsx` 等），AI 即依 Skill 流程產出結果
 
 ---
