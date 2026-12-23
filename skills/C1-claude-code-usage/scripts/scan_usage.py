@@ -371,6 +371,12 @@ def cmd_scan(args):
                 day_cost.pop(date, None)
                 kept.append(date)
     out.parent.mkdir(parents=True, exist_ok=True)
+    backup = None
+    if out.exists():
+        # 同一天重跑會覆寫：先把前一次的產出存成帶時戳的舊檔，時戳取前一次的產出時間
+        ts = datetime.fromtimestamp(out.stat().st_mtime).strftime("%Y%m%d_%H%M%S")
+        backup = out.with_name(f"{out.stem}_{ts}{out.suffix}")
+        os.replace(out, backup)
     write_atomic(out, to_json(days, day_cost))
     company = check_company(account, out, days, pricing, company_skill)
     source = f"{stats['files']} 個 .jsonl，{stats['records']:,} 筆用量紀錄，去重後 {stats['responses']:,} 個回應"
@@ -382,12 +388,16 @@ def cmd_scan(args):
         log.append(f"  - 沿用 `{previous.parent.name}/{previous.name}` 的日期（本機紀錄已變少）：{', '.join(sorted(kept))}")
     log.append(f"- 價格表：`{Path(args.pricing).resolve()}`（sha256 `{sha256(args.pricing)[:12]}…`）")
     log.append(f"- 產出檔案：`{out.resolve()}`（sha256 `{sha256(out)[:12]}…`）")
+    if backup:
+        log.append(f"  - 同一天重跑，前一次的產出留存為 `{backup.name}`")
     log.append(f"  - {sum(map(day_tokens, days.values())):,} tokens，US${sum(r['cost'] for m in days.values() for r in m.values()):,.2f}")
     print(f"讀取 {stats['files']} 個紀錄檔：{stats['records']:,} 筆，去重後 {stats['responses']:,} 個回應")
     if stats["unreadable_files"]:
         print(f"※ {stats['unreadable_files']} 個檔案無法讀取，結果可能偏低")
     if kept:
         print(f"沿用舊檔的日期（本機紀錄已變少）：{', '.join(sorted(kept))}")
+    if backup:
+        print(f"同一天重跑，前一次的產出留存為 {backup}")
     print_summary(days, out.stem)
     print(f"已寫入 {out}")
     print("\n".join(line for line in company if line.startswith("- ")))

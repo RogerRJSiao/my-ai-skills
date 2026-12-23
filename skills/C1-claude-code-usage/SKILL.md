@@ -23,7 +23,7 @@ python scripts/scan_usage.py scan
 
 | 產出（在 `output/`） | 內容 |
 |---|---|
-| `C1_<yyyymmdd>/<帳號>-<win\|wsl\|mac\|linux>.json` | 用量檔，同一天重跑會覆蓋 |
+| `C1_<yyyymmdd>/<帳號>-<win\|wsl\|mac\|linux>.json` | 用量檔，同一天重跑會覆蓋；前一次的產出會先依它原本的產出時間留存成 `<帳號>-<環境>_yyyymmdd_hhMMss.json` |
 | `run_log.md` | 執行紀錄，每次執行往下加一段 |
 
 ## 流程
