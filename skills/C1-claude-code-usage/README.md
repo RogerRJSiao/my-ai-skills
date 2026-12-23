@@ -80,6 +80,12 @@ Claude Code 改版後可用 `compare` 再比對一次：
 python scripts/scan_usage.py compare output/C1_<yyyymmdd>/<帳號>-win.json <ccusage 輸出>.json --until 2026-12-22
 ```
 
+### 實際畫面
+
+在 Claude Code 對話中請 Claude 依流程重新執行公司 skill 產出用量檔，再跑 `scan` 比對兩邊差異，並說明原因（此例為本機紀錄被清掉造成的已知差異）：
+
+![Claude Code 對話中重新產出公司用量檔、跑 scan 比對，並列出差異原因與各模型用量](images/claude_code_usage_01.PNG)
+
 ## 限制
 
 - 金額是 Anthropic API 牌價換算，不是實際帳單；不含網頁搜尋等另計的費用。
