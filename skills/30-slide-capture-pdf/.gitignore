@@ -1,0 +1,4 @@
+# 截圖與合併產出（本機檔案，不進版控）
+output/*
+!output/.gitkeep
+!output/screenshots.example.md
