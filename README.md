@@ -108,17 +108,16 @@ my-ai-skills/
 ## 🗂️ 版控規則說明
 
 ```
-納入版控   ✅  skills/**/assets/*.xlsx        （輸出範本、評分標準等固定資產；子資料夾見各 skill 的 .gitignore）
+納入版控   ✅  skills/**/assets/*.xlsx              （輸出範本、評分標準等固定資產）
 納入版控   ✅  所有 .md、.py、.txt、.png
-納入版控   ✅  skills/**/sample-data/bank_*.pdf   （公開優惠頁，無個資）
-納入版控   ✅  skills/**/references/*.pdf         （AI 對話紀錄等參考文件）
-排除版控   ❌  outputs/*.xlsx                （本地產出）
-排除版控   ❌  sample-data/*.pdf             （原始資料，bank_ 開頭除外）
-排除版控   ❌  skills/**/scripts/local_config.json （本機資料根目錄設定）
-排除版控   ❌  skills/04-excel-grading/assets/02_work/**（學員作業副本，只留 .gitkeep）
-排除版控   ❌  skills/80-background-check/src/、output/（查詢名單與結果含個資，只留範例與 .gitkeep）
-排除版控   ❌  skills/90-dx-copywriter/src/、output/（主題素材與本機產出，只留範例與 .gitkeep）
+納入版控   ✅  skills/**/sample-data/bank_*.pdf      （公開優惠頁，無個資）
+納入版控   ✅  skills/**/references/*.pdf            （AI 對話紀錄等參考文件）
+排除版控   ❌  outputs/*.xlsx、sample-data/*.pdf      （本地產出、原始資料；bank_ 開頭除外）
+排除版控   ❌  skills/**/scripts/local_config.json    （本機資料根目錄設定）
+排除版控   ❌  各 skill 內含個資或本機產出的資料夾     （如 input/、output/、src/、assets/02_work/ 等，只留範例檔與 .gitkeep）
 ```
+
+個別 skill 的例外規則（哪些資料夾要排除、哪些範例檔要保留）寫在該 skill 自己的 `.gitignore`，不在此重複列舉。
 
 ---
 
