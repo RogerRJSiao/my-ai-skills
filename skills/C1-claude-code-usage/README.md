@@ -83,6 +83,38 @@ python -m http.server 8787
 - `python -m http.server` 是最簡易的靜態檔案伺服器，單純把 `dashboard/` 資料夾的檔案原封不動送給瀏覽器，沒有任何後端邏輯；真正的用量計算都在 `build_dashboard_data.py` 離線先算好、寫成 JSON，網頁只是用 `fetch()` 讀這些 JSON 再畫圖。
 - `dashboard/data/` 內容含帳號與本機路徑，已列入 `.gitignore`，不會進版控。
 
+**資料集**：執行產出的累積檔、計價檔，預計用於儀表板
+
+![累積檔 rjsiao-win-history.json、dashboard/data 下的 usage_rows.json／source_files.json，以及 references/pricing.json](images/claude_code_usage_10.PNG)
+
+### 實際執行畫面
+
+#### 版面 1：用量累計卡片 + 每日用量折線圖
+儀表板最上方是 3 張卡片，包括期間金額、期間使用量、有使用天數，緊接著試著折線圖，根據 AI 模型區分顏色，顯示每日的實際用量的換算費用。
+
+![Claude Code 用量儀表板首頁，含期間金額、期間使用量、有使用天數與每日用量折線圖](images/claude_code_usage_11.PNG)
+
+#### 版面 2：每週 Token 占比與增加量 + 模型用量明細
+往下捲動儀表板頁面，可以先看到最新 4 週完整週各 AI 模型的用量比重，以及週對週 WoW 成長率；接著，會是一張列表，能依日期、年週、模型篩選的表格。
+
+![每週模型 Token 用量占比與增加量的甜甜圈圖，以及模型用量與金額明細表格](images/claude_code_usage_12.PNG)
+
+#### 版面 3：計算公式與資料來源
+儀表板最下方的有「Token 類型說明與計價」，定義這個報表用到的輸入／輸出／快取建立／快取讀取四種 token，以及當前 AI 模型的 API 牌價。
+
+![Token 類型說明與計價：四種 token 定義與各模型 API 牌價表](images/claude_code_usage_13.PNG)
+
+#### 日期區間檢視，搭配「金額/Tokens」切換
+「每日用量」能切換成「Tokens」檢視，並用選取日期如「最近 1 個月」(如圖 2026-12-24 查詢，區間是 2026-11-25 ~ 2026-12-24 )，此時折線圖改以 token 數、指定日期區間呈現，並同步更新下方的摘要文字。
+
+![切換為 Tokens 檢視並篩選最近1個月的每日用量折線圖](images/claude_code_usage_14.PNG)
+
+#### 日期區間檢視，搭配「單一模型」選取
+
+在「模型用量與金額明細」，可用「使用模型」篩選單一模型 (如圖 claude-opus-5-6，2026 年 12 月下旬推出)，從下拉選單選出 AI 模型名稱之後，表格內與合計列資料顯示該 AI 模型的用量資料。
+
+![依使用模型篩選後，只顯示單一模型明細與合計的表格](images/claude_code_usage_15.PNG)
+
 ## 流程圖
 
 ### 執行 skill：資料更新與 ETL
