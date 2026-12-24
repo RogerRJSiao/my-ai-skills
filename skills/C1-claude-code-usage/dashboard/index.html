@@ -69,6 +69,9 @@
   .chart-callout p { margin: 0; }
   .axis text { fill: var(--color-fg-muted); font-size: calc(var(--font-size-caption) * 1.25); }
   .axis path, .axis line { stroke: var(--color-border-line); }
+  @media (max-width: 480px) {
+    .axis text { font-size: var(--font-size-caption); }
+  }
   .gridline line { stroke: var(--color-border-line); stroke-opacity: 0.6; }
   .week-pies { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--gap-lg); }
   .week-pie { container-type: inline-size; display: flex; flex-direction: column; align-items: center; gap: var(--gap-xs); height: 100%; border: 1px solid var(--color-border-line); border-radius: var(--radius); padding: var(--pad-md); }
@@ -606,7 +609,7 @@
     const byModel = d3.group(data, (d) => d.model);
     const allRows = data.map((d) => ({ date: parseDate(d.date), cost: d.cost, totalTokens: d.totalTokens }));
     const { width, height } = measure(el, 320);
-    const margin = { top: 16, right: 20, bottom: 32, left: 88 };
+    const margin = { top: 16, right: 20, bottom: 32, left: width < 480 ? 54 : 88 };
     const innerW = Math.max(10, width - margin.left - margin.right);
     const innerH = Math.max(10, height - margin.top - margin.bottom);
     const x = d3.scaleUtc().domain(d3.extent(allRows, (d) => d.date)).range([0, innerW]);
@@ -939,6 +942,14 @@
       renderTable();
     });
   });
+
+  // 面板寬度或手機畫面變動時，折線圖的座標系統是依當下量到的寬度畫的，
+  // 不重畫就會沿用變寬前的舊座標，導致內容（因 overflow: visible）溢出容器。
+  let resizeFrame = null;
+  new ResizeObserver(() => {
+    if (resizeFrame) cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(renderLineChart);
+  }).observe(document.getElementById('lineChartWrap'));
 
   Promise.all([
     fetch('data/usage_rows.json').then((r) => r.json()),
