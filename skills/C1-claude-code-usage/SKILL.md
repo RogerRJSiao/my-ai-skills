@@ -26,6 +26,15 @@ python scripts/scan_usage.py scan
 | `C1_<yyyymmdd>/<帳號>-<win\|wsl\|mac\|linux>.json` | 用量檔，同一天重跑會覆蓋；前一次的產出會先依它原本的產出時間留存成 `<帳號>-<環境>_yyyymmdd_hhMMss.json` |
 | `run_log.md` | 執行紀錄，每次執行往下加一段 |
 
+## 儀表板（本機網頁）
+
+```
+python scripts/build_dashboard_data.py
+cd dashboard && python -m http.server 8787
+```
+
+`build_dashboard_data.py` 讀最新一次 `scan` 的產出（若有，也會一併列出 `~/claude-usage-report` 的公司 skill 產出檔），寫出 `dashboard/data/usage_rows.json`、`dashboard/data/source_files.json`、`dashboard/data/pricing.json`（只含本次資料出現過的模型費率，給頁面最下方「Token 類型說明與計價」顯示用）。接著用 `python -m http.server` 在 `dashboard/` 資料夾開一個本機伺服器，瀏覽器開 `http://localhost:8787/` 看「Claude Code 每日用量」折線圖、「每週模型 Token 用量占比與增加量」、「模型用量與金額明細」。**不要直接雙擊 `dashboard/index.html`**：瀏覽器會擋 `file://` 底下的 fetch，頁面讀不到資料。純本機，不連網、不上傳；`dashboard/data/` 內容含帳號與本機路徑，已列入 `.gitignore`。
+
 ## 流程
 
 1. 先嘗試重新產出公司內部用量回報 skill（`.env` 的 `COMPANY_SKILL`）的用量檔：只執行它「產出 JSON」的步驟（確認帳號、判斷環境、建立輸出資料夾、確認 Node.js、下載 ccusage、輸出 `<帳號>-<環境>.json`、檢查檔案），**不要**做它「交給 IT」的上傳或寄信步驟。

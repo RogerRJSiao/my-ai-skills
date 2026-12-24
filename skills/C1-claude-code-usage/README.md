@@ -62,6 +62,59 @@ output/
 
 fast 模式另列為 `<模型>-fast` 並乘上倍率；Haiku 5.5 單次提示超過 10 萬 token 時套用較高費率。
 
+## 儀表板（本機網頁）
+
+```powershell
+python scripts/build_dashboard_data.py
+cd dashboard
+python -m http.server 8787
+```
+
+開瀏覽器到 `http://localhost:8787/`，可看「Claude Code 每日用量」折線圖（依模型分色、可切換金額/Tokens）、最新 4 完整週的「每週模型 Token 用量占比與增加量」（含週對週 WoW）、可排序與篩選的「模型用量與金額明細」。
+
+- `build_dashboard_data.py` 讀最新一次 `scan` 的產出，寫到 `dashboard/data/usage_rows.json`、`dashboard/data/source_files.json`、`dashboard/data/pricing.json`；每次重跑 `scan` 後要重跑這支腳本，網頁才會看到新資料。
+- 純靜態頁面＋本機伺服器，不連網、不上傳。**不要直接雙擊 `dashboard/index.html`**——瀏覽器會擋 `file://` 底下的 fetch，頁面會讀不到資料，要用 `python -m http.server` 開。
+- `python -m http.server` 是最簡易的靜態檔案伺服器，單純把 `dashboard/` 資料夾的檔案原封不動送給瀏覽器，沒有任何後端邏輯；真正的用量計算都在 `build_dashboard_data.py` 離線先算好、寫成 JSON，網頁只是用 `fetch()` 讀這些 JSON 再畫圖。
+- `dashboard/data/` 內容含帳號與本機路徑，已列入 `.gitignore`，不會進版控。
+
+## 流程圖
+
+### 執行 skill：資料更新與 ETL
+
+```mermaid
+flowchart TD
+    A["scan_usage.py scan"] --> B["讀取 Claude 設定資料夾下的\n projects/**/*.jsonl"]
+    B --> C["只取有 message.usage 的紀錄\n 跳過 synthetic"]
+    C --> D["以 message.id + requestId 去重"]
+    D --> E["依本機時區分日\n 再依模型加總"]
+    E --> F["套用 references/pricing.json\n 算出各日各模型金額"]
+    F --> G["寫入 output/C1_&lt;日期&gt;/&lt;帳號&gt;-win.json"]
+    G --> H["output/run_log.md\n 追加本次執行紀錄"]
+
+    I["build_dashboard_data.py"] --> J["讀最新一次 scan 的產出\n （output/ 下最新的用量檔）"]
+    J --> K["dashboard/data/usage_rows.json"]
+    J --> L["dashboard/data/source_files.json"]
+    J --> M["dashboard/data/pricing.json"]
+    G -.-> J
+```
+
+### 開啟網頁：「Claude Code 用量儀表板」的資料流
+
+```mermaid
+flowchart TD
+    S["python -m http.server 8787\n（純靜態檔案伺服器）"] --> P["瀏覽器開啟 http://localhost:8787/\n 載入 dashboard/index.html"]
+    P --> Q["頁面 JS 用 fetch() 向同一台伺服器要資料"]
+    Q --> R1["data/usage_rows.json"]
+    Q --> R2["data/source_files.json"]
+    Q --> R3["data/pricing.json"]
+    R1 --> T["瀏覽器端用 D3／JS\n 運算、篩選、排序、畫圖"]
+    R2 --> T
+    R3 --> T
+    T --> U["渲染出 token 用量與計價資訊，包括每日用量折線圖、每週模型 Token 用量占比與增加量、模型用量與金額明細、有效使用日數"]
+```
+
+> 重跑 `scan` 或 `build_dashboard_data.py` 產生新資料後，瀏覽器可能還在用快取（cache）裡的舊 `index.html`／JSON，單純整理（F5）不一定會抓到新資料。要看到最新資料，請用**強制重新整理（hard refresh，Windows/Linux 按 `Ctrl+F5`、Mac 按 `Cmd+Shift+R`）**，讓瀏覽器略過快取、重新向伺服器要一次所有檔案。
+
 ## 更新價格
 
 修改 `references/pricing.json` 後重跑 `scan`。價格表沒有的模型仍會計入 token，金額列為 0 並標示「缺價格」。
