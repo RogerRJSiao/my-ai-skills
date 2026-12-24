@@ -23,7 +23,8 @@ python scripts/scan_usage.py scan
 
 | 產出（在 `output/`） | 內容 |
 |---|---|
-| `C1_<yyyymmdd>/<帳號>-<win\|wsl\|mac\|linux>.json` | 用量檔，同一天重跑會覆蓋；前一次的產出會先依它原本的產出時間留存成 `<帳號>-<環境>_yyyymmdd_hhMMss.json` |
+| `C1_<yyyymmdd>/<帳號>-<win\|wsl\|mac\|linux>.json` | 每日用量檔，只統計當下讀得到的本機紀錄；同一天重跑會覆蓋，前一次的產出會先依它原本的產出時間留存成 `<帳號>-<環境>_yyyymmdd_hhMMss.json` |
+| `<帳號>-<環境>-history.json` | 累積檔，架構同用量檔，供儀表板使用。每次 `scan` 以日期＋模型併入：新的加入、token 相同或變多就更新、變少則保留舊值。不要刪除，歷史只由這份檔案保留 |
 | `run_log.md` | 執行紀錄，每次執行往下加一段 |
 
 ## 儀表板（本機網頁）
@@ -33,13 +34,13 @@ python scripts/build_dashboard_data.py
 cd dashboard && python -m http.server 8787
 ```
 
-`build_dashboard_data.py` 讀最新一次 `scan` 的產出（若有，也會一併列出 `~/claude-usage-report` 的公司 skill 產出檔），寫出 `dashboard/data/usage_rows.json`、`dashboard/data/source_files.json`、`dashboard/data/pricing.json`（只含本次資料出現過的模型費率，給頁面最下方「Token 類型說明與計價」顯示用）。接著用 `python -m http.server` 在 `dashboard/` 資料夾開一個本機伺服器，瀏覽器開 `http://localhost:8787/` 看「Claude Code 每日用量」折線圖、「每週模型 Token 用量占比與增加量」、「模型用量與金額明細」。**不要直接雙擊 `dashboard/index.html`**：瀏覽器會擋 `file://` 底下的 fetch，頁面讀不到資料。純本機，不連網、不上傳；`dashboard/data/` 內容含帳號與本機路徑，已列入 `.gitignore`。
+`build_dashboard_data.py` 讀 `scan` 產出的累積檔 `output/<帳號>-<環境>-history.json`（若有，也會一併列出 `~/claude-usage-report` 的公司 skill 產出檔），寫出 `dashboard/data/usage_rows.json`、`dashboard/data/source_files.json`、`dashboard/data/pricing.json`（只含資料出現過的模型費率，給頁面最下方「Token 類型說明與計價」顯示用）。三個檔案每次都依累積檔完整重建。接著用 `python -m http.server` 在 `dashboard/` 資料夾開一個本機伺服器，瀏覽器開 `http://localhost:8787/` 看「Claude Code 每日用量」折線圖、「每週模型 Token 用量占比與增加量」、「模型用量與金額明細」。**不要直接雙擊 `dashboard/index.html`**：瀏覽器會擋 `file://` 底下的 fetch，頁面讀不到資料。純本機，不連網、不上傳；`dashboard/data/` 內容含帳號與本機路徑，已列入 `.gitignore`。
 
 ## 流程
 
 1. 先嘗試重新產出公司內部用量回報 skill（`.env` 的 `COMPANY_SKILL`）的用量檔：只執行它「產出 JSON」的步驟（確認帳號、判斷環境、建立輸出資料夾、確認 Node.js、下載 ccusage、輸出 `<帳號>-<環境>.json`、檢查檔案），**不要**做它「交給 IT」的上傳或寄信步驟。
    - 這台沒裝該 skill、沒有 Node.js、或 npm 連不上時：停下來，照實告訴使用者原因，問要不要在沒有重新產出公司檔案的情況下繼續跑 `scan`。
-2. 執行 `scan`，回報期間、各模型 token 與金額、合計。
+2. 執行 `scan`，回報期間、各模型 token 與金額、合計（每日用量檔），以及累積檔的合計。
 3. 看輸出的兩行「公司 skill」比對結果，把結論告訴使用者。
 4. 出現以下訊息時：
 
@@ -49,7 +50,8 @@ cd dashboard && python -m http.server 8787
 | `公司 skill 設定…有不符` | 公司 skill 改版了。看 `run_log.md` 是哪一項，告訴使用者，確認後再調整本 skill |
 | `公司 skill 產出檔…有不符` | 看 `run_log.md` 列出的日期。公司檔案若有缺價格、或舊紀錄已被清掉，都可能造成差異 |
 | `未比對` | 這台沒有安裝公司 skill，或還沒產生過公司檔案，照實說明即可 |
-| `沿用舊檔的日期` | 正常。本機舊紀錄已被清掉，保留先前存下的數字 |
+| 累積檔 `保留 N`（N 大於 0） | 正常。本機舊紀錄已被清掉，累積檔保留先前存下的數字，所以合計會比每日用量檔高 |
+| `累積檔無法讀取` | 停下來告訴使用者，不要刪除或覆寫該檔。可從備份還原；沒有備份時，把它改名後重跑，會用既有的每日用量檔重建 |
 
 ## 執行公司 skill 的限制
 

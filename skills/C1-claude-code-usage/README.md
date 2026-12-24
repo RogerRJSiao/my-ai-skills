@@ -25,9 +25,13 @@ python scripts/scan_usage.py scan
 ```
 output/
 ├─ run_log.md              ← 執行紀錄，每次執行往下加一段
+├─ <帳號>-win-history.json ← 累積檔，每次執行都併入最新統計；儀表板讀這一份
 └─ C1_20261223/
-   └─ <帳號>-win.json      ← 用量檔（從最早的紀錄累計到當天），同一天重跑會覆蓋
+   └─ <帳號>-win.json      ← 每日用量檔（只統計當下讀得到的本機紀錄），同一天重跑會覆蓋
 ```
+
+累積檔的 JSON 架構與每日用量檔相同，以「日期＋模型」合併：新的列加入，token 數相同或變多就更新，變少（本機紀錄被清掉）則保留舊值。
+每日用量檔不沿用舊資料，歷史只由累積檔保留。第一次產出時，會先併入 `output/C1_*/` 既有的每日用量檔；累積檔壞掉時 `scan` 會停下來，不覆寫任何檔案。
 
 同一天重跑時，前一次的產出不會消失：會先依它原本的產出時間，留存成 `<帳號>-win_yyyymmdd_hhMMss.json` 再寫入新檔。
 
@@ -37,7 +41,8 @@ output/
 
 `output/run_log.md` 每次記錄：
 
-- **資料來源**：讀取的資料夾、檔案數、去重前後筆數、期間、沿用舊檔的日期
+- **資料來源**：讀取的資料夾、檔案數、去重前後筆數、期間
+- **累積檔**：位置與 sha256、期間、合計，以及這次新增、更新、不變、保留的筆數
 - **價格表與產出檔案**的位置與 sha256；同一天重跑時，留存的舊檔檔名
 - **公司 skill 設定**是否比對過：ccusage 版本、指令、檔名格式、產出資料夾，以及 SKILL.md 的位置
 - **公司 skill 產出檔**（`~/claude-usage-report/<帳號>-<環境>.json`）是否比對過：JSON 架構，以及到該檔產生前一天為止的逐日數字
@@ -72,7 +77,8 @@ python -m http.server 8787
 
 開瀏覽器到 `http://localhost:8787/`，可看「Claude Code 每日用量」折線圖（依模型分色、可切換金額/Tokens）、最新 4 完整週的「每週模型 Token 用量占比與增加量」（含週對週 WoW）、可排序與篩選的「模型用量與金額明細」。
 
-- `build_dashboard_data.py` 讀最新一次 `scan` 的產出，寫到 `dashboard/data/usage_rows.json`、`dashboard/data/source_files.json`、`dashboard/data/pricing.json`；每次重跑 `scan` 後要重跑這支腳本，網頁才會看到新資料。
+- `build_dashboard_data.py` 讀 `scan` 產出的累積檔 `output/<帳號>-<環境>-history.json`，寫到 `dashboard/data/usage_rows.json`、`dashboard/data/source_files.json`、`dashboard/data/pricing.json`；每次重跑 `scan` 後要重跑這支腳本，網頁才會看到新資料。
+- 三個檔案每次都依累積檔完整重建，刪掉也能重新產生；歷史由累積檔保留。
 - 純靜態頁面＋本機伺服器，不連網、不上傳。**不要直接雙擊 `dashboard/index.html`**——瀏覽器會擋 `file://` 底下的 fetch，頁面會讀不到資料，要用 `python -m http.server` 開。
 - `python -m http.server` 是最簡易的靜態檔案伺服器，單純把 `dashboard/` 資料夾的檔案原封不動送給瀏覽器，沒有任何後端邏輯；真正的用量計算都在 `build_dashboard_data.py` 離線先算好、寫成 JSON，網頁只是用 `fetch()` 讀這些 JSON 再畫圖。
 - `dashboard/data/` 內容含帳號與本機路徑，已列入 `.gitignore`，不會進版控。
@@ -89,13 +95,14 @@ flowchart TD
     D --> E["依本機時區分日\n 再依模型加總"]
     E --> F["套用 references/pricing.json\n 算出各日各模型金額"]
     F --> G["寫入 output/C1_&lt;日期&gt;/&lt;帳號&gt;-win.json"]
+    F --> N["以日期＋模型併入累積檔\n output/&lt;帳號&gt;-win-history.json"]
     G --> H["output/run_log.md\n 追加本次執行紀錄"]
 
-    I["build_dashboard_data.py"] --> J["讀最新一次 scan 的產出\n （output/ 下最新的用量檔）"]
+    I["build_dashboard_data.py"] --> J["讀累積檔\n output/&lt;帳號&gt;-win-history.json"]
     J --> K["dashboard/data/usage_rows.json"]
     J --> L["dashboard/data/source_files.json"]
     J --> M["dashboard/data/pricing.json"]
-    G -.-> J
+    N -.-> J
 ```
 
 ### 開啟網頁：「Claude Code 用量儀表板」的資料流
@@ -143,6 +150,11 @@ python scripts/scan_usage.py compare output/C1_<yyyymmdd>/<帳號>-win.json <ccu
 
 - 金額是 Anthropic API 牌價換算，不是實際帳單；不含網頁搜尋等另計的費用。
 - 只涵蓋這台電腦的 Claude Code，不含其他電腦、claude.ai 網頁與手機，也不能換算每週 % 額度。
-- 本機紀錄可能被清掉，建議定期執行 `scan`。會沿用上一份用量檔裡已被清掉的日期（`--fresh` 可關閉），所以至少要留著最新的一份。
+- **Claude Code 會清理舊紀錄，這才是日期範圍的真正限制。** 本 skill 與公司 skill 都沒有設定日期區間，會統計讀得到的全部紀錄，但只讀得到還留在本機的部分。
+  - 預設保留 30 天，由 `~/.claude/settings.json` 的 `cleanupPeriodDays` 決定；設定檔裡沒有這一項，就是用預設值。
+  - 清理看的是紀錄檔最後更新的時間，不是每筆用量的日期，所以舊資料可能零散缺漏，不是從某一天整齊切斷。
+  - 第一次執行 `scan` 之前就被清掉的用量，兩種 skill 都補不回來。
+- 因此建議定期執行 `scan`，並保留累積檔 `<帳號>-<環境>-history.json`（不進版控，需自行備份）。每日用量檔會隨本機紀錄被清掉而變少，要看完整歷史請用累積檔。
+- 累積檔裡本機紀錄已消失的資料，會保留當時算出的金額，改價格後重跑 `scan` 不會重算這些列。
 
 計算規則參考 [ccusage](https://github.com/ccusage/ccusage)（MIT 授權）的輸出結果推得，腳本為獨立撰寫，未使用其程式碼。
