@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🦀 Claude Code 用量儀表板</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+  :root {
+    --color-bg: #f6f1e7;
+    --color-panel: #fffdf8;
+    --color-border-line: #e4d9c4;
+    --color-fg: #2b2420;
+    --color-fg-muted: #6b6055;
+    --accent: #d97757;
+    --pad-sm: 6px;
+    --pad-md: 10px;
+    --pad-lg: 20px;
+    --gap-xs: 4px;
+    --gap-sm: 8px;
+    --gap-md: 16px;
+    --gap-lg: 24px;
+    --radius: 10px;
+    --font-size-caption: 12px;
+    --font-size-body: 14px;
+    --font-size-heading: 16px;
+    --font-size-title: 20px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-family: -apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+  .dash-page { padding: var(--pad-lg); display: flex; flex-direction: column; gap: var(--gap-lg); max-width: 1200px; margin: 0 auto; }
+  .dash-page h1 { font-weight: 700; font-size: calc(var(--font-size-title) * 1.4); margin: 0 0 var(--gap-xs); }
+  .subtitle { font-size: var(--font-size-body); color: var(--color-fg-muted); margin: 0; }
+  .note { font-size: var(--font-size-caption); color: var(--color-fg-muted); }
+  .formula-note { font-style: italic; margin-top: var(--gap-xs); }
+  .card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--radius); padding: var(--pad-lg); font-size: var(--font-size-body); }
+  .chart-card, #table-card { padding: calc(var(--pad-lg) * 1.6); }
+  .card h2 { font-size: var(--font-size-heading); margin: 0 0 var(--gap-sm); font-weight: 500; }
+  .card h2.chart-title { font-size: var(--font-size-title); font-weight: 700; }
+  .filter-bar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--gap-md); }
+  .filter-sep { align-self: stretch; width: 1px; background: var(--color-border-line); margin-bottom: var(--pad-sm); }
+  .quick-filters-group { display: flex; flex-direction: column; gap: var(--gap-xs); }
+  .quick-filters-label { font-size: var(--font-size-body); color: var(--color-fg-muted); }
+  .quick-filters { display: flex; flex-wrap: wrap; gap: var(--gap-xs); }
+  .quick-filter-btn[aria-pressed="true"] { background: #b24a1f; color: #fff; border-color: #b24a1f; }
+  .reset-btn { margin-left: auto; background: #a0342a; color: #fff; border-color: #a0342a; }
+  .reset-btn:hover { opacity: 0.85; }
+  .filter-bar label { display: flex; flex-direction: column; gap: var(--gap-xs); font-size: var(--font-size-body); color: var(--color-fg-muted); }
+  .dash-input, .dash-btn, .dash-select { font: inherit; border: 1px solid var(--color-border-line); border-radius: var(--radius); padding: var(--pad-sm) var(--pad-md); background: var(--color-bg); color: var(--color-fg); }
+  .dash-btn { cursor: pointer; }
+  .dash-btn:hover { border-color: var(--color-fg-muted); }
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--gap-md); }
+  .kpi .kpi-label { font-size: var(--font-size-heading); font-weight: 700; color: var(--color-fg-muted); margin-bottom: var(--gap-xs); }
+  .kpi .kpi-value { font-weight: 400; font-size: calc(var(--font-size-title) * 1.3); font-variant-numeric: tabular-nums; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--gap-sm); margin-bottom: var(--gap-sm); }
+  .metric-toggle { display: flex; gap: var(--gap-xs); }
+  .metric-btn[aria-pressed="true"] { background: #1f3d2e; color: #fff; border-color: #1f3d2e; }
+  .chart-legend { display: flex; flex-wrap: wrap; gap: var(--gap-sm) var(--gap-md); margin-bottom: var(--gap-sm); }
+  .series-btn { display: inline-flex; align-items: center; gap: var(--gap-xs); background: none; border: none; padding: var(--pad-sm) 0; font: inherit; font-size: var(--font-size-body); color: var(--color-fg-muted); cursor: pointer; }
+  .series-btn .series-swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+  .series-btn[aria-pressed="true"] { color: var(--color-fg); font-weight: 600; text-decoration: underline; }
+  .chart-wrap { position: relative; width: 100%; }
+  #line-card > :not(.card-head) { margin-left: var(--pad-lg); width: auto; }
+  .chart-wrap svg { width: 100%; height: 320px; display: block; overflow: visible; }
+  .chart-tooltip { position: absolute; pointer-events: none; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--radius); padding: var(--pad-sm); font-size: var(--font-size-caption); color: var(--color-fg); white-space: nowrap; opacity: 0; transition: opacity 0.1s; z-index: 5; }
+  .chart-note { font-size: var(--font-size-body); color: var(--color-fg-muted); margin-top: var(--gap-sm); }
+  .week-io-note p { margin: 0; line-height: 1.3; }
+  .chart-callout { border-left: 3px solid var(--accent); background: var(--color-bg); border-radius: 0 var(--radius) var(--radius) 0; padding: var(--pad-sm) var(--pad-md); margin-top: var(--gap-sm); display: flex; flex-direction: column; gap: var(--gap-xs); }
+  .chart-callout p { margin: 0; }
+  .axis text { fill: var(--color-fg-muted); font-size: calc(var(--font-size-caption) * 1.25); }
+  .axis path, .axis line { stroke: var(--color-border-line); }
+  .gridline line { stroke: var(--color-border-line); stroke-opacity: 0.6; }
+  .week-pies { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--gap-lg); }
+  .week-pie { container-type: inline-size; display: flex; flex-direction: column; align-items: center; gap: var(--gap-xs); height: 100%; border: 1px solid var(--color-border-line); border-radius: var(--radius); padding: var(--pad-md); }
+  .week-io-note { width: 100%; margin-top: auto; padding-top: var(--gap-sm); font-size: var(--font-size-body); text-align: left; display: grid; grid-template-columns: auto auto; column-gap: var(--gap-sm); row-gap: var(--gap-xs); }
+  .week-io-note .io-main, .week-io-note .io-wow { white-space: nowrap; }
+  @container (max-width: 250px) {
+    .week-io-note { grid-template-columns: auto; row-gap: 0; }
+    .week-io-note .io-wow { padding-left: 1.7em; margin-bottom: var(--gap-xs); }
+  }
+  .wow-up { color: #c0152c; }
+  .wow-down { color: #1a7f37; }
+  .week-pie-title { font-size: var(--font-size-heading); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; font-weight: 700; text-align: center; }
+  .week-pie-title-main { font-size: calc(var(--font-size-heading) * 1.3); }
+  .week-pie .chart-wrap { width: 140px; }
+  .week-pie .chart-wrap svg { width: 140px; height: 140px; }
+  .pie-legend { display: flex; flex-direction: column; gap: var(--gap-xs); margin-top: var(--gap-sm); width: 100%; }
+  .legend-row { display: flex; align-items: center; justify-content: center; gap: var(--gap-sm); font-size: var(--font-size-body); }
+  .legend-swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+  .model-cell { display: flex; align-items: center; gap: var(--gap-xs); }
+  .legend-label { color: var(--color-fg-muted); }
+  .legend-value { font-variant-numeric: tabular-nums; }
+  .table-controls { display: flex; flex-wrap: wrap; align-items: end; gap: var(--gap-md); margin-bottom: var(--gap-sm); }
+  .table-controls label { display: flex; flex-direction: column; gap: var(--gap-xs); font-size: var(--font-size-body); color: var(--color-fg-muted); }
+  .table-wrap { max-height: 420px; overflow: auto; border: 1px solid var(--color-border-line); border-radius: var(--radius); }
+  table.detail { width: 100%; border-collapse: collapse; font-size: var(--font-size-body); }
+  table.detail th, table.detail td { padding: var(--pad-sm) var(--pad-md); text-align: left; border-bottom: 1px solid var(--color-border-line); font-variant-numeric: tabular-nums; }
+  table.detail thead th { position: sticky; top: 0; background: color-mix(in srgb, var(--color-panel) 78%, var(--accent) 22%); color: var(--color-fg-muted); font-weight: 700; }
+  table.detail thead tr:nth-child(2) th { top: var(--thead-row1-height, 2.4em); }
+  table.detail th.sortable { cursor: pointer; user-select: none; }
+  table.detail th.sortable:hover { color: var(--color-fg); }
+  table.detail .sort-arrow { display: inline-block; width: 1em; }
+  #tableWrap th, #tableWrap td { padding-left: var(--gap-sm); padding-right: var(--gap-sm); white-space: nowrap; }
+  table.detail td.num, table.detail th.num { text-align: right; }
+  .cost-wrap { display: flex; justify-content: space-between; gap: var(--gap-sm); font-variant-numeric: tabular-nums; }
+  table.detail tbody .cost-wrap { color: #1f3d2e; }
+  table.detail tbody tr:hover { background: var(--color-bg); }
+  table.detail tfoot td { font-weight: 700; border-top: 2px solid var(--color-border-line); border-bottom: none; position: sticky; bottom: 0; background: color-mix(in srgb, var(--color-panel) 78%, var(--accent) 22%); }
+  .sources-card summary { cursor: pointer; font-size: var(--font-size-heading); font-weight: 500; }
+  .sources-card table.detail { margin-top: var(--gap-sm); }
+  .sources-card ul.note { margin: var(--gap-sm) 0 0; padding-left: 3em; }
+  .sources-card ul.note li { margin-top: var(--gap-xs); }
+  .sources-card .sub-heading { margin: var(--gap-md) 0 0; font-size: var(--font-size-body); font-weight: 600; }
+  .sources-card .sub-heading:first-of-type { margin-top: var(--gap-sm); }
+  #pricingUnit { margin-top: var(--gap-md); }
+  #pricingTable { margin-top: var(--gap-xs); }
+  .sources-card code { font-size: inherit; color: var(--color-fg-muted); word-break: break-all; }
+  .skeleton { color: var(--color-fg-muted); }
+</style>
+</head>
+<body>
+<div class="dash-page">
+  <header><h1>🦀 Claude Code 用量儀表板</h1></header>
+
+  <section class="card sources-card">
+    <details>
+      <summary>用量資料來源</summary>
+      <table class="detail">
+        <thead><tr><th>執行方式</th><th>用途</th><th>檔案位址</th><th>更新日期</th></tr></thead>
+        <tbody id="sourceFilesList"></tbody>
+      </table>
+      <h3 class="sub-heading">備註 1：收集範圍</h3>
+      <ul class="note">
+        <li><b>C1 skill 本機掃描</b>：讀取這台電腦的 Claude Code 紀錄（<code>.claude/projects</code>），逐日逐模型統計。已存過的日期若因本機紀錄被清除而變少，會沿用先前較大的數字。</li>
+        <li><b>公司 skill（ccusage）</b>：讀取同一批本機紀錄，但每次只計算現存的紀錄，舊紀錄被清除後數字會變少。</li>
+        <li><b>計價檔案</b>：只有各模型的 API 牌價，不含用量；換算金額不是實際帳單。</li>
+        <li><b>未涵蓋</b>：其他電腦、同一台電腦的 WSL（需另外掃描）、claude.ai 網頁版對話、在雲端執行的 Claude Code，以及第一次掃描前就已清除的紀錄（Claude Code 預設保留 30 天）。</li>
+      </ul>
+      <h3 class="sub-heading">備註 2：讀取限制</h3>
+      <ul class="note">
+        <li>以上用量都是從本機紀錄統計，不是 Anthropic 伺服器端的帳號總量。</li>
+        <li>Team 方案的一般成員無法自行取得伺服器端的 token 總量；依使用者列出 token 的官方 API 只提供給 Enterprise 或 Console 組織。</li>
+        <li>Team 方案可由 Owner 或 Primary Owner 匯出 spend report（CSV，最多回溯 90 天），內容有每人每模型的輸入／輸出 token，但沒有快取欄位；是否包含席次內用量，官方文件未說明。</li>
+      </ul>
+    </details>
+  </section>
+
+  <section class="card filter-bar">
+    <label>開始日期<input type="date" id="dateStart" class="dash-input"></label>
+    <label>結束日期<input type="date" id="dateEnd" class="dash-input"></label>
+    <span class="filter-sep" aria-hidden="true"></span>
+    <div class="quick-filters-group">
+      <span class="quick-filters-label">快速選取日期</span>
+      <div class="quick-filters" id="quickFilters"></div>
+    </div>
+    <button type="button" class="dash-btn reset-btn" id="resetFilter">🔄 重設區間</button>
+  </section>
+
+  <section class="kpi-row">
+    <div class="card kpi">
+      <div class="kpi-label">期間金額（API 牌價換算）</div>
+      <div class="kpi-value" id="kpiCost">—</div>
+      <p class="note formula-note">= Σ（輸入×輸入單價＋輸出×輸出單價＋快取建立×建立單價＋快取讀取×讀取單價）</p>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-label">期間使用量</div>
+      <div class="kpi-value" id="kpiTokens">—</div>
+      <p class="note formula-note">= Σ（輸入＋輸出＋快取建立＋快取讀取 token）</p>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-label">有使用天數</div>
+      <div class="kpi-value" id="kpiDays">—</div>
+    </div>
+  </section>
+
+  <section class="card chart-card" id="line-card">
+    <div class="card-head">
+      <h2 class="chart-title">Claude Code 每日用量</h2>
+      <div class="metric-toggle" role="group" aria-label="選擇指標">
+        <button type="button" class="dash-btn metric-btn" data-metric="cost" aria-pressed="true">金額 (US$)</button>
+        <button type="button" class="dash-btn metric-btn" data-metric="tokens" aria-pressed="false">Tokens</button>
+      </div>
+    </div>
+    <div class="chart-legend" id="lineLegend"></div>
+    <div class="chart-wrap" id="lineChartWrap">
+      <svg id="lineChart" role="img" aria-label="Claude Code 每日用量折線圖，依模型分開畫出"></svg>
+      <div class="chart-tooltip" id="lineTooltip"></div>
+    </div>
+    <div class="chart-callout">
+      <p class="chart-note" id="peakAvgNote">—</p>
+      <p class="subtitle" id="summaryNote">—</p>
+    </div>
+  </section>
+
+  <section class="card chart-card" id="pie-card">
+    <h2 class="chart-title">每週模型 Token 用量占比與增加量</h2>
+    <div class="week-pies" id="weekPies"></div>
+  </section>
+
+  <section>
+    <div class="card" id="table-card">
+      <h2 class="chart-title">模型用量與金額明細</h2>
+      <div class="table-controls">
+        <label>開始日期<input type="date" id="tableDateStart" class="dash-input"></label>
+        <label>結束日期<input type="date" id="tableDateEnd" class="dash-input"></label>
+        <span class="filter-sep" aria-hidden="true"></span>
+        <label>開始年週<select class="dash-select" id="tableWeekStart"></select></label>
+        <label>結束年週<select class="dash-select" id="tableWeekEnd"></select></label>
+        <span class="filter-sep" aria-hidden="true"></span>
+        <label>模型篩選<select class="dash-select" id="tableModelFilter" aria-label="依模型篩選模型用量與金額明細"></select></label>
+        <button type="button" class="dash-btn" id="tableResetFilter">🔄 重設篩選</button>
+      </div>
+      <p class="note">輸入 / 輸出 / 快取建立 / 快取讀取 / Token 數欄位，單位皆為 tokens；金額欄位，單位皆為 USD。</p>
+      <div class="table-wrap" id="tableWrap">
+        <table class="detail">
+          <thead>
+            <tr>
+              <th class="sortable" rowspan="2" data-sort="date">日期<span class="sort-arrow" data-arrow="date"></span></th>
+              <th class="sortable" rowspan="2" data-sort="isoWeek">年週<span class="sort-arrow" data-arrow="isoWeek"></span></th>
+              <th class="sortable" rowspan="2" data-sort="model">模型<span class="sort-arrow" data-arrow="model"></span></th>
+              <th colspan="4" style="text-align: center;">Token</th>
+              <th class="num sortable" rowspan="2" data-sort="totalTokens">單日 Token 數<span class="sort-arrow" data-arrow="totalTokens"></span></th>
+              <th class="sortable" rowspan="2" data-sort="cost" style="text-align: center;">單日金額<span class="sort-arrow" data-arrow="cost"></span></th>
+            </tr>
+            <tr>
+              <th class="num sortable" data-sort="inputTokens">輸入<span class="sort-arrow" data-arrow="inputTokens"></span></th>
+              <th class="num sortable" data-sort="outputTokens">輸出<span class="sort-arrow" data-arrow="outputTokens"></span></th>
+              <th class="num sortable" data-sort="cacheCreationTokens">快取建立<span class="sort-arrow" data-arrow="cacheCreationTokens"></span></th>
+              <th class="num sortable" data-sort="cacheReadTokens">快取讀取<span class="sort-arrow" data-arrow="cacheReadTokens"></span></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="3">合計</td>
+              <td class="num" id="tableTotalInputTokens">—</td>
+              <td class="num" id="tableTotalOutputTokens">—</td>
+              <td class="num" id="tableTotalCacheCreationTokens">—</td>
+              <td class="num" id="tableTotalCacheReadTokens">—</td>
+              <td class="num" id="tableTotalTokens">—</td>
+              <td><div class="cost-wrap"><span>US$</span><span id="tableTotalCost">—</span></div></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p class="note formula-note">公式：Token 數 = 輸入 Token + 輸出 Token + 快取建立 Token + 快取讀取 Token</p>
+    </div>
+  </section>
+
+  <section class="card sources-card">
+    <details>
+      <summary>Token 類型說明與計價</summary>
+      <h3 class="sub-heading">1. Token 種類</h3>
+      <p class="note">公式：Token 數 = 輸入 Token + 輸出 Token + 快取建立 Token + 快取讀取 Token</p>
+      <ul class="note">
+        <li><b>輸入 Token</b>：這次請求中，新送進模型、且不走 prompt cache 的內容（例如新輸入的問題）。</li>
+        <li><b>輸出 Token</b>：模型這次生成回覆的內容。</li>
+        <li><b>快取建立 Token</b>：第一次把內容寫入 prompt cache 的花費，單價較高（視 5 分鐘或 1 小時快取 TTL 而定）。</li>
+        <li><b>快取讀取 Token</b>：之後重複利用先前已快取的內容，單價遠低於輸入/快取建立，是省錢的部分。</li>
+      </ul>
+      <h3 class="sub-heading">2. API 牌價</h3>
+      <p class="note" id="pricingUnit"></p>
+      <table class="detail" id="pricingTable">
+        <thead>
+          <tr>
+            <th>模型</th>
+            <th class="num">輸入</th>
+            <th class="num">輸出</th>
+            <th class="num">快取建立（5 分鐘）</th>
+            <th class="num">快取建立（1 小時）</th>
+            <th class="num">快取讀取</th>
+          </tr>
+        </thead>
+        <tbody id="pricingTableBody"></tbody>
+      </table>
+    </details>
+  </section>
+
+  <footer>
+    <p class="note"><b>資料來源：</b>C1-claude-code-usage skill 本機掃描，金額為 Anthropic API 牌價換算，非實際帳單；只涵蓋這台電腦的 Claude Code。</p>
+  </footer>
+</div>
+
+<script>
+(function () {
+  const fmtTokens = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+  const fmtTokensWan = (n) => ((Number(n) || 0) / 10000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' 萬';
+  const fmtCost = (n) => 'US$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtCostAmount = (n) => (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const buildCostCell = (n) => {
+    const td = document.createElement('td');
+    const wrap = document.createElement('div'); wrap.className = 'cost-wrap';
+    const prefix = document.createElement('span'); prefix.textContent = 'US$';
+    const amount = document.createElement('span'); amount.textContent = fmtCostAmount(n);
+    wrap.append(prefix, amount);
+    td.append(wrap);
+    return td;
+  };
+  const parseDate = d3.utcParse('%Y-%m-%d');
+  const fmtMD = d3.utcFormat('%m/%d');
+  const fmtISOWeek = d3.utcFormat('Y%G W%V');
+  const fmtYMD = d3.utcFormat('%Y-%m-%d');
+  const fmtWow = (v) => (v == null ? '—' : (v >= 0 ? '+' : '') + v.toFixed(1) + '%');
+  const fmtDateTime = (iso) => {
+    const d = new Date(iso);
+    if (isNaN(d)) return iso;
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  };
+
+  // colors: Claude orange first, then spaced-out categorical palette
+  const PALETTE = ['#d97757', '#4c6ef5', '#2f9e44', '#7048e8', '#e8590c', '#1098ad', '#c2255c', '#5c940d'];
+  const colorSpacing = [0, 1, 2, 5, 3, 6, 4, 7];
+
+  let usageRows = [];
+  let sourceFiles = [];
+  let pricingRows = [];
+  let pricingUnit = '';
+  let params = { dateStart: null, dateEnd: null, tableModel: '', tableDateStart: null, tableDateEnd: null };
+  let metric = 'cost';
+  let pickedModels = new Set();
+  let hoveredModel = null;
+  let tableSort = { field: 'date', dir: 'desc' };
+
+  function allModels() {
+    return [...new Set(usageRows.map((d) => d.model))].sort();
+  }
+
+  function modelColor(model) {
+    const models = allModels();
+    const i = models.indexOf(model);
+    const slot = colorSpacing[(i < 0 ? 0 : i) % colorSpacing.length];
+    return PALETTE[slot % PALETTE.length];
+  }
+
+  function seriesOpacity(model) {
+    const active = hoveredModel ? new Set([hoveredModel]) : (pickedModels.size ? pickedModels : null);
+    return !active || active.has(model) ? 1 : 0.2;
+  }
+
+  function filteredRows() {
+    const { dateStart, dateEnd } = params;
+    return usageRows.filter((r) => (!dateStart || r.date >= dateStart) && (!dateEnd || r.date <= dateEnd));
+  }
+
+  function tableFilteredRows() {
+    const { tableDateStart, tableDateEnd, tableModel } = params;
+    return filteredRows().filter((r) =>
+      (!tableDateStart || r.date >= tableDateStart) &&
+      (!tableDateEnd || r.date <= tableDateEnd) &&
+      (!tableModel || r.model === tableModel));
+  }
+
+  function dailyAgg(rows) {
+    const map = new Map();
+    for (const r of rows) {
+      const e = map.get(r.date) || { date: r.date, totalTokens: 0, cost: 0 };
+      e.totalTokens += r.totalTokens || 0;
+      e.cost += r.cost || 0;
+      map.set(r.date, e);
+    }
+    return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  function dailyByModel(rows) {
+    const map = new Map();
+    for (const r of rows) {
+      const key = r.date + '|' + r.model;
+      const e = map.get(key) || { date: r.date, model: r.model, totalTokens: 0, cost: 0 };
+      e.totalTokens += r.totalTokens || 0;
+      e.cost += r.cost || 0;
+      map.set(key, e);
+    }
+    return [...map.values()].sort((a, b) => a.date.localeCompare(b.date) || a.model.localeCompare(b.model));
+  }
+
+  function weeklyModelShare() {
+    const weekMap = new Map();
+    let maxDateStr = '';
+    for (const r of usageRows) {
+      const d = parseDate(r.date);
+      if (!d) continue;
+      if (r.date > maxDateStr) maxDateStr = r.date;
+      const weekStart = d3.utcMonday.floor(d).toISOString().slice(0, 10);
+      let inner = weekMap.get(weekStart);
+      if (!inner) { inner = new Map(); weekMap.set(weekStart, inner); }
+      inner.set(r.model, (inner.get(r.model) || 0) + (r.totalTokens || 0));
+    }
+    const fullWeeks = [...weekMap.keys()].filter((weekStart) => fmtYMD(d3.utcDay.offset(parseDate(weekStart), 6)) <= maxDateStr);
+    const weeks = fullWeeks.sort().slice(-4);
+    const out = [];
+    for (const weekStart of weeks) {
+      const inner = weekMap.get(weekStart);
+      const total = [...inner.values()].reduce((a, b) => a + b, 0) || 1;
+      const start = parseDate(weekStart);
+      const end = d3.utcDay.offset(start, 6);
+      const weekLabel = `${fmtISOWeek(start)} (${fmtMD(start)} - ${fmtMD(end)})`;
+      for (const [model, totalTokens] of inner) {
+        out.push({ weekStart, weekLabel, model, totalTokens, share: totalTokens / total });
+      }
+    }
+    return out;
+  }
+
+  function weeklyIO() {
+    const weekMap = new Map();
+    let maxDateStr = '';
+    for (const r of usageRows) {
+      const d = parseDate(r.date);
+      if (!d) continue;
+      if (r.date > maxDateStr) maxDateStr = r.date;
+      const weekStart = d3.utcMonday.floor(d).toISOString().slice(0, 10);
+      const e = weekMap.get(weekStart) || { weekStart, inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 };
+      e.inputTokens += r.inputTokens || 0;
+      e.outputTokens += r.outputTokens || 0;
+      e.cacheCreationTokens += r.cacheCreationTokens || 0;
+      e.cacheReadTokens += r.cacheReadTokens || 0;
+      weekMap.set(weekStart, e);
+    }
+    const allWeeks = [...weekMap.values()].sort((a, b) => a.weekStart.localeCompare(b.weekStart));
+    const wow = (cur, base) => (base ? ((cur - base) / base) * 100 : null);
+    const withWow = allWeeks.map((w, i) => {
+      const prev = allWeeks[i - 1] || null;
+      const totalTokens = w.inputTokens + w.outputTokens + w.cacheCreationTokens + w.cacheReadTokens;
+      const prevTotalTokens = prev ? (prev.inputTokens + prev.outputTokens + prev.cacheCreationTokens + prev.cacheReadTokens) : null;
+      return {
+        weekStart: w.weekStart,
+        totalTokens,
+        totalWow: prev ? wow(totalTokens, prevTotalTokens) : null,
+        inputTokens: w.inputTokens,
+        outputTokens: w.outputTokens,
+        inputWow: prev ? wow(w.inputTokens, prev.inputTokens) : null,
+        outputWow: prev ? wow(w.outputTokens, prev.outputTokens) : null,
+      };
+    });
+    return withWow.filter((w) => fmtYMD(d3.utcDay.offset(parseDate(w.weekStart), 6)) <= maxDateStr);
+  }
+
+  function measure(el, fallbackHeight) {
+    const width = el.clientWidth || (el.parentElement && el.parentElement.clientWidth) || 600;
+    el.setAttribute('width', width);
+    el.setAttribute('height', fallbackHeight);
+    return { width, height: fallbackHeight };
+  }
+
+  function sortTableRows(rows) {
+    const { field, dir } = tableSort;
+    const mul = dir === 'asc' ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      const av = a[field], bv = b[field];
+      const cmp = typeof av === 'string' ? av.localeCompare(bv) : av - bv;
+      return cmp * mul || a.date.localeCompare(b.date) || a.model.localeCompare(b.model);
+    });
+  }
+
+  function monthRange(year, month) {
+    const start = new Date(Date.UTC(year, month - 1, 1));
+    const end = new Date(Date.UTC(year, month, 0));
+    return { start: fmtYMD(start), end: fmtYMD(end) };
+  }
+
+  function renderSourceFiles() {
+    const el = document.getElementById('sourceFilesList');
+    el.replaceChildren(...sourceFiles.map((r) => {
+      const tr = document.createElement('tr');
+      const tdLabel = document.createElement('td'); tdLabel.textContent = r.label;
+      const tdPurpose = document.createElement('td'); tdPurpose.textContent = r.purpose || '';
+      const tdPath = document.createElement('td'); const code = document.createElement('code'); code.textContent = r.path; tdPath.append(code);
+      const tdWhen = document.createElement('td'); tdWhen.textContent = fmtDateTime(r.modifiedAt);
+      tr.append(tdLabel, tdPurpose, tdPath, tdWhen);
+      return tr;
+    }));
+  }
+
+  function renderPricingTable() {
+    document.getElementById('pricingUnit').textContent = pricingUnit;
+    const fmtRate = (v) => v == null ? '—' : ('US$' + Number(v).toLocaleString('en-US', { maximumFractionDigits: 3 }));
+    const tbody = document.getElementById('pricingTableBody');
+    tbody.replaceChildren(...pricingRows.map((r) => {
+      const tr = document.createElement('tr');
+      const tdModel = document.createElement('td'); tdModel.className = 'model-cell';
+      const swatch = document.createElement('span'); swatch.className = 'legend-swatch'; swatch.style.background = modelColor(r.model);
+      tdModel.append(swatch, document.createTextNode(r.model));
+      const tdInput = document.createElement('td'); tdInput.className = 'num'; tdInput.textContent = fmtRate(r.input);
+      const tdOutput = document.createElement('td'); tdOutput.className = 'num'; tdOutput.textContent = fmtRate(r.output);
+      const tdCacheWrite5m = document.createElement('td'); tdCacheWrite5m.className = 'num'; tdCacheWrite5m.textContent = fmtRate(r.cache_write_5m);
+      const tdCacheWrite1h = document.createElement('td'); tdCacheWrite1h.className = 'num'; tdCacheWrite1h.textContent = fmtRate(r.cache_write_1h);
+      const tdCacheRead = document.createElement('td'); tdCacheRead.className = 'num'; tdCacheRead.textContent = fmtRate(r.cache_read);
+      tr.append(tdModel, tdInput, tdOutput, tdCacheWrite5m, tdCacheWrite1h, tdCacheRead);
+      return tr;
+    }));
+  }
+
+  function renderQuickFilters() {
+    const el = document.getElementById('quickFilters');
+    if (!usageRows.length) { el.replaceChildren(); return; }
+    const maxDateStr = d3.max(usageRows, (d) => d.date);
+    const maxDate = parseDate(maxDateStr);
+    const minDateStr = d3.min(usageRows, (d) => d.date);
+
+    const options = [];
+    for (const [label, days] of [['最近1個月', 29], ['最近2個月', 59], ['最近3個月', 89]]) {
+      const start = fmtYMD(d3.utcDay.offset(maxDate, -days));
+      options.push({ label, start: start > minDateStr ? start : minDateStr, end: maxDateStr });
+    }
+    let y = maxDate.getUTCFullYear();
+    let m = maxDate.getUTCMonth() + 1;
+    for (let i = 0; i < 3; i++) {
+      const label = `${y}${String(m).padStart(2, '0')}`;
+      const { start, end } = monthRange(y, m);
+      options.push({ label, start, end: end < maxDateStr ? end : maxDateStr });
+      m -= 1;
+      if (m === 0) { m = 12; y -= 1; }
+    }
+
+    el.replaceChildren(...options.map((opt) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dash-btn quick-filter-btn';
+      btn.textContent = opt.label;
+      const active = params.dateStart === opt.start && params.dateEnd === opt.end;
+      btn.setAttribute('aria-pressed', String(active));
+      btn.addEventListener('click', () => { params.dateStart = opt.start; params.dateEnd = opt.end; render(); });
+      return btn;
+    }));
+  }
+
+  function renderDateInputs() {
+    const dates = usageRows.map((r) => r.date);
+    const min = d3.min(dates), max = d3.max(dates);
+    const s = document.getElementById('dateStart'), e = document.getElementById('dateEnd');
+    s.min = min; s.max = max; e.min = min; e.max = max;
+    if (document.activeElement !== s) s.value = params.dateStart || min || '';
+    if (document.activeElement !== e) e.value = params.dateEnd || max || '';
+  }
+
+  function renderKpis() {
+    const rows = filteredRows();
+    const totalCost = d3.sum(rows, (d) => d.cost || 0);
+    const totalTokens = d3.sum(rows, (d) => d.totalTokens || 0);
+    const activeDays = new Set(rows.map((d) => d.date)).size;
+    document.getElementById('kpiCost').textContent = fmtCost(totalCost);
+    document.getElementById('kpiTokens').textContent = fmtTokens(totalTokens) + ' tokens';
+    let totalDays = null;
+    if (params.dateStart && params.dateEnd) {
+      const s = parseDate(params.dateStart), e = parseDate(params.dateEnd);
+      if (s && e) totalDays = d3.utcDay.count(s, e) + 1;
+    }
+    document.getElementById('kpiDays').textContent = (totalDays != null ? `${activeDays} / ${totalDays}` : String(activeDays)) + ' 天';
+
+    const daily = dailyAgg(rows);
+    const peakField = metric === 'tokens' ? 'totalTokens' : 'cost';
+    const peakFmt = metric === 'tokens' ? (v) => fmtTokens(v) + ' tokens' : fmtCost;
+    const peakLabel = metric === 'tokens' ? '區間內單日 Token 數最高：' : '區間內單日金額最高：';
+    const avgLabel = metric === 'tokens' ? '，平均單日 Token 數：' : '，平均單日金額：';
+    const peak = daily.length ? d3.max(daily, (d) => d[peakField]) : 0;
+    const avg = daily.length ? d3.mean(daily, (d) => d[peakField]) : 0;
+    const peakDate = daily.length ? daily.reduce((a, b) => (b[peakField] > a[peakField] ? b : a)).date : '';
+    const bold = (text) => { const b = document.createElement('b'); b.textContent = text; return b; };
+    const peakAvgNote = document.getElementById('peakAvgNote');
+    peakAvgNote.replaceChildren(
+      document.createTextNode(peakLabel), bold(peakFmt(peak)),
+      document.createTextNode(`（${peakDate}）${avgLabel}`), bold(peakFmt(avg)),
+    );
+    const summaryNote = document.getElementById('summaryNote');
+    summaryNote.replaceChildren(
+      document.createTextNode('選取區間共 '), bold(`${activeDays} 天`),
+      document.createTextNode('有使用，Token 數累計量 '), bold(fmtTokens(totalTokens) + ' tokens'),
+      document.createTextNode('，換算金額 '), bold(fmtCost(totalCost)),
+      document.createTextNode('（Anthropic API 牌價換算，非實際帳單）'),
+    );
+  }
+
+  function renderLineLegend() {
+    const el = document.getElementById('lineLegend');
+    const models = [...new Set(dailyByModel(filteredRows()).map((d) => d.model))].sort();
+    el.replaceChildren(...models.map((model) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'series-btn';
+      btn.setAttribute('aria-pressed', String(pickedModels.has(model)));
+      const swatch = document.createElement('span');
+      swatch.className = 'series-swatch';
+      swatch.style.background = modelColor(model);
+      btn.append(swatch, document.createTextNode(model));
+      btn.addEventListener('mouseenter', () => { hoveredModel = model; renderLineChart(); });
+      btn.addEventListener('mouseleave', () => { hoveredModel = null; renderLineChart(); });
+      btn.addEventListener('focus', () => { hoveredModel = model; renderLineChart(); });
+      btn.addEventListener('blur', () => { hoveredModel = null; renderLineChart(); });
+      btn.addEventListener('click', () => {
+        if (pickedModels.has(model)) pickedModels.delete(model); else pickedModels.add(model);
+        renderLineLegend();
+        renderLineChart();
+      });
+      return btn;
+    }));
+  }
+
+  function renderLineChart() {
+    const el = document.getElementById('lineChart');
+    const data = dailyByModel(filteredRows());
+    const svg = d3.select(el);
+    svg.selectAll('*').remove();
+    if (!data.length) return;
+    const models = [...new Set(data.map((d) => d.model))].sort();
+    const byModel = d3.group(data, (d) => d.model);
+    const allRows = data.map((d) => ({ date: parseDate(d.date), cost: d.cost, totalTokens: d.totalTokens }));
+    const { width, height } = measure(el, 320);
+    const margin = { top: 16, right: 20, bottom: 32, left: 88 };
+    const innerW = Math.max(10, width - margin.left - margin.right);
+    const innerH = Math.max(10, height - margin.top - margin.bottom);
+    const x = d3.scaleUtc().domain(d3.extent(allRows, (d) => d.date)).range([0, innerW]);
+    const yMax = d3.max(allRows, (d) => (metric === 'cost' ? d.cost : d.totalTokens)) || 1;
+    const y = d3.scaleLinear().domain([0, yMax * 1.1]).range([innerH, 0]).nice();
+    const yFmt = metric === 'cost' ? (v) => fmtCost(v) : (v) => fmtTokensWan(v);
+    const chart = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+    const [xDomainStart, xDomainEnd] = x.domain();
+    for (let d = d3.utcDay.floor(xDomainStart); d <= xDomainEnd; d = d3.utcDay.offset(d, 1)) {
+      const dow = d.getUTCDay();
+      if (dow !== 0 && dow !== 6) continue;
+      const bx0 = x(new Date(d.getTime() - 12 * 3600 * 1000));
+      const bx1 = x(new Date(d.getTime() + 12 * 3600 * 1000));
+      chart.append('rect').attr('class', 'weekend-band')
+        .attr('x', bx0).attr('y', 0)
+        .attr('width', Math.max(0, bx1 - bx0)).attr('height', innerH)
+        .attr('fill', 'rgba(43, 36, 32, 0.07)');
+    }
+    chart.append('g').attr('class', 'gridline')
+      .call(d3.axisLeft(y).ticks(5).tickSize(-innerW).tickFormat(''))
+      .call((g) => g.select('.domain').remove());
+    chart.append('g').attr('class', 'axis')
+      .attr('transform', `translate(0,${innerH})`)
+      .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(innerW / 90))).tickFormat(d3.utcFormat('%m/%d')));
+    chart.append('g').attr('class', 'axis').call(d3.axisLeft(y).ticks(5).tickFormat(yFmt));
+    const value = (d) => (metric === 'cost' ? d.cost : d.totalTokens);
+    const [startDate, endDate] = d3.extent(allRows, (d) => d.date);
+    const allDates = d3.utcDay.range(startDate, d3.utcDay.offset(endDate, 1));
+    const line = d3.line().defined((d) => value(d) != null).x((d) => x(d.date)).y((d) => y(value(d) || 0)).curve(d3.curveLinear);
+    for (const model of models) {
+      const byDate = new Map((byModel.get(model) || []).map((d) => [d.date, d]));
+      const series = allDates.map((date) => {
+        const key = d3.utcFormat('%Y-%m-%d')(date);
+        const r = byDate.get(key);
+        return { date, cost: r ? r.cost : null, totalTokens: r ? r.totalTokens : null };
+      });
+      const color = modelColor(model);
+      const opacity = seriesOpacity(model);
+      chart.append('path').datum(series).attr('fill', 'none').attr('stroke', color)
+        .attr('stroke-width', hoveredModel === model ? 3 : 2).attr('opacity', opacity).attr('d', line);
+      chart.selectAll(`circle.pt-${models.indexOf(model)}`).data(series.filter((d) => value(d) != null)).join('circle').attr('class', `pt-${models.indexOf(model)}`)
+        .attr('cx', (d) => x(d.date)).attr('cy', (d) => y(value(d)))
+        .attr('r', 2.5).attr('fill', color).attr('opacity', opacity);
+    }
+    const tooltip = d3.select('#lineTooltip');
+    const dateObjs = allDates;
+    const bisect = d3.bisector((d) => d).left;
+    chart.append('rect').attr('width', innerW).attr('height', innerH).attr('fill', 'transparent')
+      .on('mousemove', function (event) {
+        const [mx] = d3.pointer(event, this);
+        const x0 = x.invert(mx);
+        let i = bisect(dateObjs, x0, 1);
+        i = Math.min(i, dateObjs.length - 1);
+        const d0 = dateObjs[i - 1], d1 = dateObjs[i];
+        const nearest = (!d0 || (d1 && x0 - d0 > d1 - x0)) ? d1 : d0;
+        if (!nearest) return;
+        const dateStr = d3.utcFormat('%Y-%m-%d')(nearest);
+        const atDate = data.filter((d) => d.date === dateStr);
+        tooltip.style('opacity', 1)
+          .style('left', (margin.left + x(nearest) + 10) + 'px')
+          .style('top', (margin.top + 10) + 'px');
+        const node = tooltip.node();
+        node.replaceChildren();
+        node.append(document.createTextNode(dateStr));
+        if (atDate.length) {
+          for (const d of atDate) {
+            node.append(document.createElement('br'));
+            node.append(document.createTextNode(`${d.model}：${metric === 'cost' ? fmtCost(d.cost) : fmtTokensWan(d.totalTokens)}`));
+          }
+        } else {
+          node.append(document.createElement('br'));
+          node.append(document.createTextNode('沒有使用紀錄'));
+        }
+      })
+      .on('mouseleave', () => tooltip.style('opacity', 0));
+  }
+
+  function renderWeekPies() {
+    const el = document.getElementById('weekPies');
+    const shareData = weeklyModelShare();
+    el.replaceChildren();
+    if (!shareData.length) return;
+    const byWeek = d3.group(shareData, (d) => d.weekStart);
+    const weeks = [...byWeek.keys()].sort();
+    const ioByWeek = new Map(weeklyIO().map((d) => [d.weekStart, d]));
+    for (const weekStart of weeks) {
+      const rows = (byWeek.get(weekStart) || []).slice().sort((a, b) => b.totalTokens - a.totalTokens);
+      const weekLabel = rows[0] ? rows[0].weekLabel : weekStart;
+      const card = document.createElement('div');
+      card.className = 'week-pie';
+      const title = document.createElement('div');
+      title.className = 'week-pie-title';
+      const parenIdx = weekLabel.indexOf('(');
+      if (parenIdx > -1) {
+        const weekPart = document.createElement('span');
+        weekPart.className = 'week-pie-title-main';
+        weekPart.textContent = weekLabel.slice(0, parenIdx);
+        title.append(weekPart);
+        title.append(document.createElement('br'));
+        title.append(document.createTextNode(weekLabel.slice(parenIdx)));
+      } else {
+        title.textContent = weekLabel;
+      }
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', `${weekLabel} 各模型 tokens 佔比圓餅圖`);
+      const tooltip = document.createElement('div');
+      tooltip.className = 'chart-tooltip';
+      const wrap = document.createElement('div');
+      wrap.className = 'chart-wrap';
+      wrap.append(svg, tooltip);
+      const legend = document.createElement('div');
+      legend.className = 'pie-legend';
+      for (const r of rows) {
+        const row = document.createElement('div');
+        row.className = 'legend-row';
+        const swatch = document.createElement('span');
+        swatch.className = 'legend-swatch';
+        swatch.style.background = modelColor(r.model);
+        const label = document.createElement('span');
+        label.className = 'legend-label';
+        label.textContent = r.model;
+        const value = document.createElement('span');
+        value.className = 'legend-value';
+        value.textContent = `${(r.share * 100).toFixed(1)}%`;
+        row.append(swatch, label, value);
+        legend.append(row);
+      }
+      card.append(title, wrap, legend);
+      const io = ioByWeek.get(weekStart);
+      if (io) {
+        const ioNote = document.createElement('div');
+        ioNote.className = 'chart-note week-io-note';
+        const ioLine = (prefix, value, wow) => {
+          const main = document.createElement('span');
+          main.className = 'io-main';
+          main.append(document.createTextNode(prefix + ' '));
+          const bVal = document.createElement('b');
+          bVal.textContent = fmtTokens(value);
+          main.append(bVal);
+          const wowEl = document.createElement('span');
+          wowEl.className = 'io-wow';
+          wowEl.append(document.createTextNode('WoW '));
+          const bWow = document.createElement('b');
+          bWow.textContent = fmtWow(wow);
+          if (wow != null) bWow.classList.add(wow > 0 ? 'wow-up' : wow < 0 ? 'wow-down' : '');
+          wowEl.append(bWow);
+          return [main, wowEl];
+        };
+        ioNote.append(
+          ...ioLine('🧮 總計', io.totalTokens, io.totalWow),
+          ...ioLine('📥 輸入', io.inputTokens, io.inputWow),
+          ...ioLine('📤 輸出', io.outputTokens, io.outputWow),
+        );
+        card.append(ioNote);
+      }
+      el.append(card);
+
+      const svgSel = d3.select(svg);
+      const width = 140, height = 140;
+      svg.setAttribute('width', width);
+      svg.setAttribute('height', height);
+      const radius = Math.min(width, height) / 2 - 6;
+      const gChart = svgSel.append('g').attr('transform', `translate(${width / 2},${height / 2})`);
+      const pie = d3.pie().value((d) => d.totalTokens).sort(null);
+      const arc = d3.arc().innerRadius(radius * 0.5).outerRadius(radius);
+      const tip = d3.select(tooltip);
+      const arcs = pie(rows);
+      gChart.selectAll('path').data(arcs).join('path')
+        .attr('d', arc)
+        .attr('fill', (d) => modelColor(d.data.model))
+        .attr('stroke', 'var(--color-panel)').attr('stroke-width', 1.5)
+        .on('mousemove', function (event, d) {
+          const [mx, my] = d3.pointer(event, wrap);
+          tip.style('opacity', 1).style('left', (mx + 10) + 'px').style('top', (my - 10) + 'px')
+            .text(`${d.data.model}：${fmtTokens(d.data.totalTokens)}（${(d.data.share * 100).toFixed(1)}%）`);
+        })
+        .on('mouseleave', () => tip.style('opacity', 0));
+      gChart.selectAll('text.pie-pct').data(arcs.filter((d) => d.data.share >= 0.03)).join('text')
+        .attr('class', 'pie-pct')
+        .attr('transform', (d) => `translate(${arc.centroid(d)})`)
+        .attr('text-anchor', 'middle')
+        .attr('dominant-baseline', 'middle')
+        .attr('font-size', 10)
+        .attr('font-weight', 600)
+        .attr('fill', '#fff')
+        .attr('stroke', 'rgba(0,0,0,0.45)')
+        .attr('stroke-width', 2.5)
+        .attr('paint-order', 'stroke')
+        .style('pointer-events', 'none')
+        .text((d) => `${(d.data.share * 100).toFixed(1)}%`);
+    }
+  }
+
+  function redrawSortArrows() {
+    document.querySelectorAll('.sort-arrow').forEach((el) => {
+      const f = el.getAttribute('data-arrow');
+      if (tableSort.field === f) {
+        el.textContent = tableSort.dir === 'asc' ? '▲' : '▼';
+        el.closest('th').setAttribute('aria-sort', tableSort.dir === 'asc' ? 'ascending' : 'descending');
+      } else {
+        el.textContent = '';
+        el.closest('th').removeAttribute('aria-sort');
+      }
+    });
+  }
+
+  function renderTableDateInputs() {
+    const dates = filteredRows().map((r) => r.date);
+    const min = d3.min(dates), max = d3.max(dates);
+    const s = document.getElementById('tableDateStart'), e = document.getElementById('tableDateEnd');
+    s.min = min; s.max = max; e.min = min; e.max = max;
+    if (document.activeElement !== s) s.value = params.tableDateStart || min || '';
+    if (document.activeElement !== e) e.value = params.tableDateEnd || max || '';
+    renderTableWeekInputs();
+  }
+
+  // 年週選單與日期欄共用同一組起訖日：選年週等於選該週的週一／週日（不超出可選範圍）
+  function renderTableWeekInputs() {
+    const dates = filteredRows().map((r) => r.date);
+    const min = d3.min(dates), max = d3.max(dates);
+    const s = document.getElementById('tableWeekStart'), e = document.getElementById('tableWeekEnd');
+    const mondays = min ? d3.utcMonday.range(d3.utcMonday.floor(parseDate(min)), d3.utcDay.offset(parseDate(max), 1)) : [];
+    const clamp = (d) => (d < min ? min : d > max ? max : d);
+    const mondayOf = (d) => (d ? fmtYMD(d3.utcMonday.floor(parseDate(clamp(d)))) : '');
+    for (const el of [s, e]) el.replaceChildren(...mondays.map((m) => new Option(fmtISOWeek(m), fmtYMD(m))));
+    s.value = mondayOf(params.tableDateStart || min);
+    e.value = mondayOf(params.tableDateEnd || max);
+  }
+
+  function pickTableWeek(isStart, monday) {
+    const dates = filteredRows().map((r) => r.date);
+    const min = d3.min(dates), max = d3.max(dates);
+    const sunday = fmtYMD(d3.utcDay.offset(parseDate(monday), 6));
+    const first = monday < min ? min : monday, last = sunday > max ? max : sunday;
+    // 起訖顛倒時，另一端跟著移到同一週
+    if (isStart || first < (params.tableDateStart || min)) params.tableDateStart = first;
+    if (!isStart || last > (params.tableDateEnd || max)) params.tableDateEnd = last;
+    renderTableDateInputs();
+    renderTable();
+  }
+
+  function renderTableModelFilter() {
+    const el = document.getElementById('tableModelFilter');
+    const models = allModels();
+    el.replaceChildren(new Option('全部模型', ''), ...models.map((m) => new Option(m, m)));
+    el.value = params.tableModel || '';
+  }
+
+  function renderTable() {
+    const rows = tableFilteredRows();
+    const sorted = sortTableRows(rows);
+    const tbody = document.getElementById('tableBody');
+    tbody.replaceChildren(...sorted.map((r) => {
+      const tr = document.createElement('tr');
+      const tdDate = document.createElement('td'); tdDate.textContent = r.date;
+      const tdWeek = document.createElement('td'); tdWeek.textContent = r.isoWeek;
+      const tdModel = document.createElement('td'); tdModel.className = 'model-cell';
+      const modelSwatch = document.createElement('span'); modelSwatch.className = 'legend-swatch'; modelSwatch.style.background = modelColor(r.model);
+      tdModel.append(modelSwatch, document.createTextNode(r.model));
+      const tdInput = document.createElement('td'); tdInput.className = 'num'; tdInput.textContent = fmtTokens(r.inputTokens);
+      const tdOutput = document.createElement('td'); tdOutput.className = 'num'; tdOutput.textContent = fmtTokens(r.outputTokens);
+      const tdCacheCreation = document.createElement('td'); tdCacheCreation.className = 'num'; tdCacheCreation.textContent = fmtTokens(r.cacheCreationTokens);
+      const tdCacheRead = document.createElement('td'); tdCacheRead.className = 'num'; tdCacheRead.textContent = fmtTokens(r.cacheReadTokens);
+      const tdTokens = document.createElement('td'); tdTokens.className = 'num'; tdTokens.textContent = fmtTokens(r.totalTokens);
+      const tdCost = buildCostCell(r.cost);
+      tr.append(tdDate, tdWeek, tdModel, tdInput, tdOutput, tdCacheCreation, tdCacheRead, tdTokens, tdCost);
+      return tr;
+    }));
+    document.getElementById('tableTotalInputTokens').textContent = fmtTokens(d3.sum(rows, (d) => d.inputTokens || 0));
+    document.getElementById('tableTotalOutputTokens').textContent = fmtTokens(d3.sum(rows, (d) => d.outputTokens || 0));
+    document.getElementById('tableTotalCacheCreationTokens').textContent = fmtTokens(d3.sum(rows, (d) => d.cacheCreationTokens || 0));
+    document.getElementById('tableTotalCacheReadTokens').textContent = fmtTokens(d3.sum(rows, (d) => d.cacheReadTokens || 0));
+    document.getElementById('tableTotalTokens').textContent = fmtTokens(d3.sum(rows, (d) => d.totalTokens || 0));
+    document.getElementById('tableTotalCost').textContent = fmtCostAmount(d3.sum(rows, (d) => d.cost || 0));
+    const headRow1 = document.querySelector('#tableWrap table.detail thead tr:first-child');
+    if (headRow1) document.getElementById('tableWrap').style.setProperty('--thead-row1-height', headRow1.offsetHeight + 'px');
+  }
+
+  function render() {
+    renderDateInputs();
+    renderQuickFilters();
+    renderKpis();
+    renderLineLegend();
+    renderLineChart();
+    renderWeekPies();
+    renderTableDateInputs();
+    renderTableModelFilter();
+    renderTable();
+  }
+
+  document.getElementById('dateStart').addEventListener('change', (e) => {
+    if (e.target.value && e.target.validity.valid) { params.dateStart = e.target.value; render(); }
+  });
+  document.getElementById('dateEnd').addEventListener('change', (e) => {
+    if (e.target.value && e.target.validity.valid) { params.dateEnd = e.target.value; render(); }
+  });
+  document.getElementById('resetFilter').addEventListener('click', () => {
+    params.dateStart = null; params.dateEnd = null; render();
+  });
+  document.getElementById('tableModelFilter').addEventListener('change', (e) => {
+    params.tableModel = e.target.value || ''; renderTable();
+  });
+  document.getElementById('tableDateStart').addEventListener('change', (e) => {
+    if (e.target.value && e.target.validity.valid) { params.tableDateStart = e.target.value; renderTableDateInputs(); renderTable(); }
+  });
+  document.getElementById('tableDateEnd').addEventListener('change', (e) => {
+    if (e.target.value && e.target.validity.valid) { params.tableDateEnd = e.target.value; renderTableDateInputs(); renderTable(); }
+  });
+  document.getElementById('tableWeekStart').addEventListener('change', (e) => pickTableWeek(true, e.target.value));
+  document.getElementById('tableWeekEnd').addEventListener('change', (e) => pickTableWeek(false, e.target.value));
+  document.getElementById('tableResetFilter').addEventListener('click', () => {
+    params.tableDateStart = null; params.tableDateEnd = null; params.tableModel = '';
+    renderTableDateInputs(); renderTableModelFilter(); renderTable();
+  });
+  document.querySelectorAll('.metric-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      metric = btn.getAttribute('data-metric');
+      document.querySelectorAll('.metric-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      renderLineChart();
+      renderKpis();
+    });
+  });
+  document.querySelectorAll('table.detail th.sortable').forEach((th) => {
+    th.addEventListener('click', () => {
+      const field = th.getAttribute('data-sort');
+      if (tableSort.field === field) tableSort.dir = tableSort.dir === 'asc' ? 'desc' : 'asc';
+      else tableSort = { field, dir: 'desc' };
+      redrawSortArrows();
+      renderTable();
+    });
+  });
+
+  Promise.all([
+    fetch('data/usage_rows.json').then((r) => r.json()),
+    fetch('data/source_files.json').then((r) => r.json()),
+    fetch('data/pricing.json').then((r) => r.json()).catch(() => ({ rows: [], unit: '' })),
+  ]).then(([usage, sources, pricing]) => {
+    usageRows = (usage.rows || []).map((r) => ({ ...r, isoWeek: fmtISOWeek(parseDate(r.date)) }));
+    sourceFiles = sources.rows || [];
+    pricingRows = pricing.rows || [];
+    pricingUnit = pricing.unit || '';
+    renderSourceFiles();
+    renderPricingTable();
+    redrawSortArrows();
+    render();
+  }).catch((err) => {
+    const page = document.querySelector('.dash-page');
+    page.replaceChildren();
+    const p = document.createElement('p');
+    p.style.color = '#a0342a';
+    p.append(document.createTextNode('讀不到 data/usage_rows.json 或 data/source_files.json。'));
+    p.append(document.createElement('br'));
+    p.append(document.createTextNode('請先執行 python scripts/build_dashboard_data.py，並用 python -m http.server 開啟此頁（不要直接雙擊 index.html）。'));
+    p.append(document.createElement('br'));
+    p.append(document.createTextNode('錯誤：' + (err && err.message ? err.message : String(err))));
+    page.append(p);
+  });
+})();
+</script>
+</body>
+</html>
