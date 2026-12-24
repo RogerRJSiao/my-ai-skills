@@ -1,3 +1,7 @@
 # 用量檔（本機產出，不進版控）
 output/*
 !output/.gitkeep
+
+# 儀表板資料（本機產出，含帳號與路徑，不進版控）
+dashboard/data/*
+!dashboard/data/.gitkeep
