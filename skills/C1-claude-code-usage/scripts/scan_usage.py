@@ -5,7 +5,7 @@
 用量檔的 JSON 架構與公司內部用量回報 skill（ccusage claude daily --json）相同，
 不含對話、專案名稱、路徑或電腦名稱；資料來源與比對結果記在 output/run_log.md。
 
-  scan     寫出 C1_<yyyymmdd>/<帳號>-<win|wsl|mac|linux>.json 與 run_log.md
+  scan     寫出 C1_<yyyymmdd>/<帳號>-<win|wsl|mac|linux>.json、累積檔 <帳號>-<環境>-history.json 與 run_log.md
   compare  逐日逐模型比對兩個用量檔（例如與 ccusage 的輸出比對）
 """
 import argparse
@@ -275,10 +275,43 @@ def append_log(base, lines):
     print(f"執行紀錄 {log}")
 
 
-def previous_file(base, name):
-    """最近一次產出的同名用量檔（可能就是今天的）。"""
-    found = [p for p in Path(base).glob(f"C1_*/{name}") if re.fullmatch(r"C1_\d{8}", p.parent.name)]
-    return max(found, key=lambda p: p.parent.name, default=None)
+def all_file(base, account):
+    """累積檔的位置：<帳號>-<環境>-history.json，直接放在 output/ 底下。"""
+    return Path(base) / f"{account}-{environment()}-history.json"
+
+
+def merge_larger(old, new):
+    """把 new 併入 old（就地修改），以「日期＋模型」為單位；token 數變少時保留舊值。回傳各動作筆數。"""
+    count = {"新增": 0, "更新": 0, "不變": 0, "保留": 0}
+    seen = set()
+    for date, models in new.items():
+        for model, row in models.items():
+            seen.add((date, model))
+            before = old.get(date, {}).get(model)
+            if before is None:
+                count["新增"] += 1
+            elif row_tokens(row) < row_tokens(before):
+                count["保留"] += 1
+                continue
+            else:
+                same = all(row[k] == before[k] for k in ROW_KEYS) and abs(row["cost"] - before["cost"]) <= 1e-6
+                count["不變" if same else "更新"] += 1
+            old.setdefault(date, {})[model] = row
+    count["保留"] += sum((d, m) not in seen for d in old for m in old[d])
+    return count
+
+
+def load_all(path, name, pricing):
+    """讀累積檔；還沒有累積檔時，用既有的每日用量檔建立。"""
+    if path.exists():
+        try:
+            return load_usage(path, pricing)
+        except (ValueError, KeyError, TypeError) as err:
+            sys.exit(f"累積檔無法讀取，為避免遺失舊資料，沒有寫入任何檔案：{path}（{err!r}）")
+    history = {}
+    for old in sorted(path.parent.glob(f"C1_*/{name}")):
+        merge_larger(history, load_usage(old, pricing))
+    return history
 
 
 # ── 與公司 skill 比對 ─────────────────────────────────────
@@ -361,15 +394,9 @@ def cmd_scan(args):
     if not days:
         sys.exit("紀錄裡沒有用量，沒有產生檔案")
     out = Path(args.dir) / f"C1_{datetime.now():%Y%m%d}" / f"{account}-{environment()}.json"
-    kept = []
-    previous = None if args.fresh else previous_file(args.dir, out.name)
-    if previous:
-        # Claude Code 會清掉舊紀錄：以前存過、現在變少的日期保留舊值
-        for date, models in load_usage(previous, pricing).items():
-            if day_tokens(models) > day_tokens(days.get(date, {})):
-                days[date] = models
-                day_cost.pop(date, None)
-                kept.append(date)
+    total_file = all_file(args.dir, account)
+    history = load_all(total_file, out.name, pricing)  # 先讀完再寫入，累積檔壞掉時不會動到任何檔案
+    merged = merge_larger(history, days)
     out.parent.mkdir(parents=True, exist_ok=True)
     backup = None
     if out.exists():
@@ -378,28 +405,31 @@ def cmd_scan(args):
         backup = out.with_name(f"{out.stem}_{ts}{out.suffix}")
         os.replace(out, backup)
     write_atomic(out, to_json(days, day_cost))
+    write_atomic(total_file, to_json(history, {}))
     company = check_company(account, out, days, pricing, company_skill)
     source = f"{stats['files']} 個 .jsonl，{stats['records']:,} 筆用量紀錄，去重後 {stats['responses']:,} 個回應"
     if stats["unreadable_files"]:
         source += f"；**{stats['unreadable_files']} 個檔案無法讀取**"
     log = [f"- 資料來源：{'、'.join(f'`{r}`' for r in roots)}", f"  - {source}",
            f"  - 期間 {min(days)} ~ {max(days)}，{len(days)} 天有使用"]
-    if kept:
-        log.append(f"  - 沿用 `{previous.parent.name}/{previous.name}` 的日期（本機紀錄已變少）：{', '.join(sorted(kept))}")
     log.append(f"- 價格表：`{Path(args.pricing).resolve()}`（sha256 `{sha256(args.pricing)[:12]}…`）")
     log.append(f"- 產出檔案：`{out.resolve()}`（sha256 `{sha256(out)[:12]}…`）")
     if backup:
         log.append(f"  - 同一天重跑，前一次的產出留存為 `{backup.name}`")
     log.append(f"  - {sum(map(day_tokens, days.values())):,} tokens，US${sum(r['cost'] for m in days.values() for r in m.values()):,.2f}")
+    merged_text = "、".join(f"{k} {v}" for k, v in merged.items())
+    log.append(f"- 累積檔：`{total_file.resolve()}`（sha256 `{sha256(total_file)[:12]}…`）")
+    log.append(f"  - 期間 {min(history)} ~ {max(history)}，{len(history)} 天；{merged_text}（日期×模型）")
+    history_text = f"{sum(map(day_tokens, history.values())):,} tokens，US${sum(r['cost'] for m in history.values() for r in m.values()):,.2f}"
+    log.append(f"  - {history_text}")
     print(f"讀取 {stats['files']} 個紀錄檔：{stats['records']:,} 筆，去重後 {stats['responses']:,} 個回應")
     if stats["unreadable_files"]:
         print(f"※ {stats['unreadable_files']} 個檔案無法讀取，結果可能偏低")
-    if kept:
-        print(f"沿用舊檔的日期（本機紀錄已變少）：{', '.join(sorted(kept))}")
     if backup:
         print(f"同一天重跑，前一次的產出留存為 {backup}")
     print_summary(days, out.stem)
     print(f"已寫入 {out}")
+    print(f"已寫入 {total_file}（累積檔，{len(history)} 天，{history_text}；{merged_text}）")
     print("\n".join(line for line in company if line.startswith("- ")))
     append_log(args.dir, log + company)
 
@@ -427,10 +457,9 @@ def main():
             p.add_argument("b")
             p.add_argument("--until", help="只比到這一天（YYYY-MM-DD）；今天的用量還在增加，通常比到昨天")
             continue
-        p.add_argument("--dir", default=DEFAULT_DIR, help="放 C1_<yyyymmdd> 與 run_log.md 的資料夾（預設 output/）")
+        p.add_argument("--dir", default=DEFAULT_DIR, help="放 C1_<yyyymmdd>、累積檔與 run_log.md 的資料夾（預設 output/）")
         p.add_argument("--account", help="帳號（公司 email 的 @ 前面那段）；第一次必填，之後會記住")
         p.add_argument("--config-dir", action="append", help="Claude 設定資料夾，可重複（預設自動尋找）")
-        p.add_argument("--fresh", action="store_true", help="不沿用舊檔裡已被清掉的日期")
     args = ap.parse_args()
     args.func(args)
 

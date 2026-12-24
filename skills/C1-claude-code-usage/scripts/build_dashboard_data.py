@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""把 scan_usage.py 的產出，轉成 dashboard/ 要讀的 JSON（usage_rows.json、source_files.json）。
+"""把 scan_usage.py 的累積檔（<帳號>-<環境>-history.json），轉成 dashboard/ 要讀的 JSON（usage_rows.json、source_files.json）。
 
+每次都依累積檔完整重建；歷史由累積檔保留。
 只讀本機檔案，不連網；只用 Python 標準函式庫（3.9 以上）。
 
   python scripts/build_dashboard_data.py
 """
 import argparse
 import json
-import re
 import sys
 from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scan_usage import (  # noqa: E402
-    ROW_KEYS, TOKEN_KEYS, environment, load_pricing, load_usage, previous_file, row_tokens,
-    PRICING_FILE,
+    all_file, environment, load_pricing, load_usage, row_tokens,
+    write_atomic, PRICING_FILE,
 )
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
@@ -31,11 +31,11 @@ def get_account():
         sys.exit("找不到帳號：請先執行過一次 scan_usage.py scan --account <帳號>")
 
 
-def latest_own_file(out_dir, account, env):
-    """本 skill 最新一次 scan 的產出檔（排除帶時戳的備份檔）。"""
-    found = previous_file(out_dir, f"{account}-{env}.json")
-    if not found:
-        sys.exit(f"找不到用量檔：請先執行過 python scripts/scan_usage.py scan（{out_dir}）")
+def find_all_file(out_dir, account):
+    """scan 產出的累積檔。"""
+    found = all_file(out_dir, account)
+    if not found.exists():
+        sys.exit(f"找不到累積檔 {found}：請先執行 python scripts/scan_usage.py scan")
     return found
 
 
@@ -68,7 +68,7 @@ def main():
     pricing_source = json.loads(Path(args.pricing).read_text(encoding="utf-8-sig")).get("_source", "")
     account = get_account()
     env = environment()
-    own_file = latest_own_file(Path(args.dir), account, env)
+    own_file = find_all_file(args.dir, account)
 
     days = load_usage(own_file, pricing)
     rows = to_rows(days)
@@ -104,18 +104,13 @@ def main():
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "usage_rows.json").write_text(
-        json.dumps({"rows": rows}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    (out_dir / "source_files.json").write_text(
-        json.dumps({"rows": sources}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    (out_dir / "pricing.json").write_text(
-        json.dumps({"rows": pricing_rows, "unit": pricing_source}, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8")
-
-    span = f"{min(days)} ~ {max(days)}，{len(days)} 天" if days else "沒有資料"
-    print(f"已寫入 {out_dir / 'usage_rows.json'}（{len(rows)} 列，{span}）")
-    print(f"已寫入 {out_dir / 'source_files.json'}（{len(sources)} 筆來源）")
-    print(f"已寫入 {out_dir / 'pricing.json'}（{len(pricing_rows)} 個模型費率）")
+    for name, data, note in (
+        ("usage_rows.json", {"rows": rows}, f"{len(rows)} 列，{min(days)} ~ {max(days)}，{len(days)} 天" if days else "沒有資料"),
+        ("source_files.json", {"rows": sources}, f"{len(sources)} 筆來源"),
+        ("pricing.json", {"rows": pricing_rows, "unit": pricing_source}, f"{len(pricing_rows)} 個模型費率"),
+    ):
+        write_atomic(out_dir / name, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+        print(f"已寫入 {out_dir / name}（{note}）")
     print(f"接著可用：cd {DASHBOARD_DIR} && python -m http.server 8787，再開 http://localhost:8787/")
 
 
