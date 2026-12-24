@@ -1,0 +1,26 @@
+[project]
+name = "file-pdf-read"
+version = "0.1.0"
+description = "Multi-page PDF to per-page Markdown extraction skill (local, offline)"
+authors = [
+    {name = "RogerRJSiao",email = "144500396+RogerRJSiao@users.noreply.github.com"}
+]
+readme = "README.md"
+requires-python = ">=3.11,<3.13"  # 上限受 ocr 群組的 rapidocr-onnxruntime 限制（目前最新版只支援到 <3.13）
+dependencies = [
+    "pypdf (>=5.0.0,<6.0.0)",
+    "pdfplumber (>=0.11.0,<1.0.0)"
+]
+
+[tool.poetry]
+package-mode = false  # 腳本集合，只用 Poetry 管理虛擬環境與依賴，不打包
+
+[tool.poetry.group.ocr]
+optional = true  # 本機圖表／圖片文字判讀用（RapidOCR，onnxruntime 推論），預設不安裝：poetry install --with ocr
+
+[tool.poetry.group.ocr.dependencies]
+rapidocr-onnxruntime = ">=1.3.0,<2.0.0"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"

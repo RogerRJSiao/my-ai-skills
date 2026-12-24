@@ -1,0 +1,6 @@
+# 原始 PDF 與轉換產出（本機檔案，不進版控）
+input/*
+!input/.gitkeep
+output/*
+!output/.gitkeep
+!output/pdf_extracts.example.md
