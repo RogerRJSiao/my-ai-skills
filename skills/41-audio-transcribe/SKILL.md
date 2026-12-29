@@ -12,7 +12,7 @@ description: 把音訊檔轉成逐字稿（本機 faster-whisper，離線執行�
 ```
 python scripts/transcribe.py [--file <檔名或路徑>] [--model tiny|base|small|medium|large-v2|large-v3]
                               [--language <語言代碼>] [--task transcribe|translate]
-                              [--device cpu|cuda] [--timestamps] [--no-vad]
+                              [--device cpu|cuda] [--no-timestamps] [--no-vad]
 ```
 
 本機執行時，`python` 一律用本 skill 的虛擬環境：`poetry run python scripts/transcribe.py`（或 `.venv\Scripts\python.exe`）。

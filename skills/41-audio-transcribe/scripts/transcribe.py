@@ -3,7 +3,8 @@
 用法：
     python scripts/transcribe.py                       # 轉 input/ 下所有音訊檔
     python scripts/transcribe.py --file 錄音.m4a         # 只轉指定檔案（相對 input/ 或絕對路徑皆可）
-    python scripts/transcribe.py --model small --language en --timestamps
+    python scripts/transcribe.py --model small --language en          # .md 內文預設含時間戳
+    python scripts/transcribe.py --model small --language en --no-timestamps
 """
 
 from __future__ import annotations
@@ -294,7 +295,7 @@ def main() -> None:
     parser.add_argument("--task", default="transcribe", choices=["transcribe", "translate"], help="transcribe=原語言逐字稿；translate=翻成英文")
     parser.add_argument("--device", default="cpu", choices=["cpu", "cuda"], help="推論裝置，預設 cpu")
     parser.add_argument("--compute-type", default=None, help="CTranslate2 精度（int8／float16／float32…）；不給依 device 自動選預設值")
-    parser.add_argument("--timestamps", action="store_true", help=".md 逐字稿內文也標每段開始時間；.srt 永遠都有時間戳")
+    parser.add_argument("--timestamps", action=argparse.BooleanOptionalAction, default=True, help=".md 逐字稿內文每段標開始時間（預設開啟；--no-timestamps 關閉）；.srt 永遠都有時間戳")
     parser.add_argument("--no-vad", action="store_true", help="關閉語音活動偵測（預設開啟，會自動跳過靜音段落）")
     parser.add_argument("--keep-spelling", action="store_true", help="英文內容保留模型原始拼寫；預設會把常見英式拼寫換成美式（colour→color 等）")
     parser.add_argument("--input-dir", default=str(DEFAULT_INPUT_DIR), help="輸入資料夾，預設本 skill 的 input/")

@@ -52,8 +52,11 @@ poetry run python scripts/transcribe.py
 # --file 也能給 input/ 底下檔案的相對路徑
 poetry run python scripts/transcribe.py --file 錄音.m4a
 
-# 內容是英文，逐字稿內文也要標時間戳
-poetry run python scripts/transcribe.py --file "D:\audio\meeting.mp3" --language en --timestamps
+# 內容是英文（逐字稿內文預設就含時間戳）
+poetry run python scripts/transcribe.py --file "D:\audio\meeting.mp3" --language en
+
+# 不要時間戳，只要純文字內文
+poetry run python scripts/transcribe.py --file "D:\audio\meeting.mp3" --no-timestamps
 
 # 換模型（例如更準的 large-v3）
 poetry run python scripts/transcribe.py --file "D:\audio\錄音.m4a" --model large-v3
@@ -70,7 +73,7 @@ poetry run python scripts/transcribe.py --file "D:\audio\錄音.m4a" --device cu
 | `--task` | `transcribe`＝原語言逐字稿；`translate`＝翻成英文 | `transcribe` |
 | `--device` | `cpu`／`cuda` | `cpu` |
 | `--compute-type` | CTranslate2 精度（`int8`／`float16`／`float32`…）；不給依 `--device` 自動選（原因見下方說明） | cpu→`int8`、cuda→`float16` |
-| `--timestamps` | `.md` 逐字稿內文每段也標開始時間（`[mm:ss]`）；`.srt` 一律都有時間戳 | 否 |
+| `--timestamps`／`--no-timestamps` | `.md` 逐字稿內文每段標開始時間（`[mm:ss]`）；加 `--no-timestamps` 關閉；`.srt` 一律都有時間戳 | 是 |
 | `--no-vad` | 關閉語音活動偵測；預設會自動跳過靜音段落 | 開啟 |
 | `--keep-spelling` | 英文內容保留模型輸出的拼寫；預設會把常見英式拼寫換成美式（colour→color、centre→center、endeavour→endeavor 等，對照表在 `scripts/dict_british_to_us.csv`，可自行增刪） | 關閉（即預設換成美式） |
 
