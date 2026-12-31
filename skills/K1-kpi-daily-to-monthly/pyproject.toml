@@ -1,0 +1,19 @@
+[project]
+name = "kpi-daily-to-monthly"
+version = "0.1.0"
+description = "工作日誌 → 績效草稿 → 填報檔 → 登打績效管理系統"
+authors = [
+    {name = "RogerRJSiao",email = "144500396+RogerRJSiao@users.noreply.github.com"}
+]
+requires-python = ">=3.11,<4.0"
+dependencies = [
+    "openpyxl>=3.1.5",
+    "playwright>=1.48",
+]
+
+[tool.poetry]
+package-mode = false  # 腳本集合，只用 Poetry 管理虛擬環境與依賴，不打包
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
